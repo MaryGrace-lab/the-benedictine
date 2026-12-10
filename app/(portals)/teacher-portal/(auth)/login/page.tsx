@@ -76,9 +76,7 @@ export default function TeacherLoginPage() {
         <ThemeToggle />
       </div>
 
-      <div className="relative z-10 flex flex-col items-center w-full max-w-md">
-        <InstallPrompt />
-
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-4 py-6">
         <Card className="w-full shadow-2xl border-border/80">
           <CardHeader className="text-center space-y-3 pb-2">
             <div className="mx-auto relative h-16 w-16 rounded-2xl overflow-hidden border border-border shadow-sm bg-card">
@@ -171,6 +169,8 @@ export default function TeacherLoginPage() {
             </div>
           </CardContent>
         </Card>
+
+        <InstallPrompt />
       </div>
     </div>
   );
