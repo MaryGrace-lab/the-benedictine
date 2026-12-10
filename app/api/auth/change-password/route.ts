@@ -3,12 +3,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import {
-  verifyStudentPassword,
-  hashPassword,
   validatePasswordStrength,
 } from "@/lib/auth";
 import {
-  getStudentFromSession,
   getAdminFromSession,
   getTeacherFromSession,
 } from "@/lib/jwt";
@@ -26,6 +23,17 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { currentPassword, newPassword, role } = body;
+
+    // Students may not change their own password; the school manages it.
+    if (role === "student") {
+      return NextResponse.json(
+        {
+          error:
+            "Students cannot change their password. Please contact the school office.",
+        },
+        { status: 403 }
+      );
+    }
 
     // Input validation
     if (!currentPassword || !newPassword || !role) {
@@ -67,76 +75,6 @@ export async function POST(req: Request) {
         { error: "New password must be different from current password" },
         { status: 400 }
       );
-    }
-
-    // ── Student Password Change ──
-    if (role === "student") {
-      const studentId = await getStudentFromSession();
-      if (!studentId) {
-        return NextResponse.json(
-          { error: "Not authenticated" },
-          { status: 401 }
-        );
-      }
-
-      const student = await prisma.student.findUnique({
-        where: { studentId },
-      });
-
-      if (!student) {
-        return NextResponse.json(
-          { error: "Student not found" },
-          { status: 404 }
-        );
-      }
-
-      const isValid = await verifyStudentPassword(trimmedCurrent, student.password);
-      if (!isValid) {
-        return NextResponse.json(
-          { error: "Current password is incorrect" },
-          { status: 401 }
-        );
-      }
-
-      // Prevent reuse of last 5 passwords
-      const previousPasswords = await prisma.passwordHistory.findMany({
-        where: { studentId: student.id },
-        orderBy: { createdAt: "desc" },
-        take: 5,
-      });
-
-      for (const record of previousPasswords) {
-        const usedBefore = await bcrypt.compare(trimmedNew, record.passwordHash);
-        if (usedBefore) {
-          return NextResponse.json(
-            { error: "You cannot reuse any of your last 5 passwords" },
-            { status: 400 }
-          );
-        }
-      }
-
-      // Save current password to history before update
-      await prisma.passwordHistory.create({
-        data: {
-          studentId: student.id,
-          passwordHash: student.password,
-        },
-      });
-
-      // Update to new password
-      const hashedNewPassword = await hashPassword(trimmedNew);
-      await prisma.student.update({
-        where: { studentId },
-        data: {
-          password: hashedNewPassword,
-          passwordResetRequired: false,
-        },
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: "Password changed successfully. Please login with your new password.",
-      });
     }
 
     // ── Admin Password Change ──
