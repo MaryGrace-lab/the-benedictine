@@ -31,7 +31,6 @@ export default async function AdminDashboardPage() {
     }),
     prisma.resultSummary.findMany({
       orderBy: { updatedAt: "desc" },
-      take: 15,
       include: {
         student: {
           select: {
@@ -86,7 +85,6 @@ export default async function AdminDashboardPage() {
           ? { id: { notIn: Array.from(uploadedStudentDbIds) } }
           : undefined,
       orderBy: [{ class: "asc" }, { lastName: "asc" }],
-      take: 25,
       select: { studentId: true, firstName: true, lastName: true, class: true },
     });
 

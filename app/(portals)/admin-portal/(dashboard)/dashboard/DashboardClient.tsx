@@ -16,6 +16,8 @@ import {
   Clock,
   ArrowUpRight,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -77,6 +79,79 @@ interface Props {
   pendingStudents: { studentId: string; name: string; class: string }[];
 }
 
+const PAGE_SIZE = 10;
+
+function usePagination<T>(items: T[]) {
+  const [page, setPage] = React.useState(1);
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  // Keep the page in range when the list shrinks after a refresh.
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  return {
+    page: current,
+    pageCount,
+    setPage,
+    start,
+    rows: items.slice(start, start + PAGE_SIZE),
+    total: items.length,
+  };
+}
+
+function TablePagination({
+  page,
+  pageCount,
+  setPage,
+  start,
+  shown,
+  total,
+  label,
+}: {
+  page: number;
+  pageCount: number;
+  setPage: (p: number) => void;
+  start: number;
+  shown: number;
+  total: number;
+  label: string;
+}) {
+  if (total <= PAGE_SIZE) return null;
+  return (
+    <nav
+      aria-label={label}
+      className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row"
+    >
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        Showing {start + 1}–{start + shown} of {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPage(page - 1)}
+          disabled={page <= 1}
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">Previous</span>
+        </Button>
+        <span className="text-xs font-medium text-foreground tabular-nums">
+          Page {page} of {pageCount}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPage(page + 1)}
+          disabled={page >= pageCount}
+          aria-label="Next page"
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
 function getGradeVariant(avg: number | null): "success" | "default" | "warning" | "destructive" | "secondary" {
   if (avg === null || avg === undefined) return "secondary";
   const g = calculateGrade(avg);
@@ -96,6 +171,8 @@ export default function DashboardClient({
 }: Props) {
   const router = useRouter();
   const [refreshing, setRefreshing] = React.useState(false);
+  const recentPage = usePagination(recentResults);
+  const pendingPage = usePagination(pendingStudents);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -384,7 +461,7 @@ export default function DashboardClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {recentResults.map((item) => (
+                    {recentPage.rows.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell>
                           <Link
@@ -458,6 +535,11 @@ export default function DashboardClient({
                   </TableBody>
                 </Table>
               )}
+              <TablePagination
+                {...recentPage}
+                shown={recentPage.rows.length}
+                label="Recent uploads pagination"
+              />
             </TabsContent>
 
             <TabsContent value="pending">
@@ -491,7 +573,7 @@ export default function DashboardClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pendingStudents.map((stu) => (
+                    {pendingPage.rows.map((stu) => (
                       <TableRow key={stu.studentId}>
                         <TableCell className="font-semibold text-foreground">
                           {stu.name}
@@ -515,6 +597,13 @@ export default function DashboardClient({
                     ))}
                   </TableBody>
                 </Table>
+              )}
+              {activeSession && (
+                <TablePagination
+                  {...pendingPage}
+                  shown={pendingPage.rows.length}
+                  label="Pending students pagination"
+                />
               )}
             </TabsContent>
           </Tabs>
