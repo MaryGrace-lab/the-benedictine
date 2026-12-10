@@ -55,8 +55,8 @@ export function AnimatedHero() {
         </span>
       </div>
 
-      <h1 className="text-6xl md:text-8xl font-serif font-medium text-hero-foreground mb-8 leading-[1.1]">
-        Nurturing <span className="italic text-primary">Minds</span>,
+      <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-bold text-hero-foreground mb-6 leading-[1.08]">
+        Nurturing <span className="italic text-brand-gold">Minds</span>,
         <br />
         Building <span className="text-brand-gold">Legacy</span>
       </h1>

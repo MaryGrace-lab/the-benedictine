@@ -21,9 +21,9 @@ const documentFields = [
   },
   {
     key: "previousResult" as const,
-    label: "Previous Academic Results",
+    label: "Previous Academic Results (if transferring)",
     accept: ".pdf,.jpg,.jpeg,.png,.docx",
-    required: true,
+    required: false,
   },
   {
     key: "medicalReport" as const,

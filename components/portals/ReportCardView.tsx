@@ -116,16 +116,63 @@ export function ReportCardView({
     documentTitle: safeTitle,
   });
 
+  /**
+   * Captures the report card at a consistent A4 desktop width (794px) even on 375px mobile screens
+   * so horizontal scroll tables never clip Exam / Total / Grade columns in PNG or PDF exports.
+   */
+  const captureA4Png = async (quality: number) => {
+    const source = reportRef.current;
+    if (!source) throw new Error("Report card ref unavailable");
+    const { toPng } = await import("html-to-image");
+
+    const host = document.createElement("div");
+    host.style.position = "fixed";
+    host.style.left = "-10000px";
+    host.style.top = "0";
+    host.style.width = "794px";
+    host.style.backgroundColor = "#ffffff";
+    host.style.zIndex = "-1";
+    host.setAttribute("aria-hidden", "true");
+
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.style.width = "794px";
+    clone.style.maxWidth = "794px";
+    clone.style.overflow = "visible";
+    clone.style.boxShadow = "none";
+    clone.style.borderRadius = "0";
+
+    // Ensure nested scroll containers expand fully inside the A4 capture
+    clone.querySelectorAll<HTMLElement>("*").forEach((el) => {
+      const cls = typeof el.className === "string" ? el.className : "";
+      if (cls.includes("overflow-x-auto") || cls.includes("overflow-hidden")) {
+        el.style.overflow = "visible";
+      }
+    });
+
+    host.appendChild(clone);
+    document.body.appendChild(host);
+
+    try {
+      const width = 794;
+      const height = Math.max(clone.scrollHeight, clone.offsetHeight, 600);
+      const dataUrl = await toPng(clone, {
+        quality,
+        pixelRatio: 2,
+        width,
+        height,
+        backgroundColor: "#ffffff",
+      });
+      return { dataUrl, width, height };
+    } finally {
+      document.body.removeChild(host);
+    }
+  };
+
   const handleDownloadImage = async () => {
     if (!reportRef.current) return;
     setDownloadingImg(true);
     try {
-      const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(reportRef.current, {
-        quality: 0.98,
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
-      });
+      const { dataUrl } = await captureA4Png(0.98);
       const link = document.createElement("a");
       link.download = `${safeTitle}.png`;
       link.href = dataUrl;
@@ -143,33 +190,43 @@ export function ReportCardView({
     if (!reportRef.current) return;
     setDownloadingPdf(true);
     try {
-      const [{ toPng }, { jsPDF }] = await Promise.all([
-        import("html-to-image"),
-        import("jspdf"),
-      ]);
-      const imgData = await toPng(reportRef.current, {
-        quality: 0.95,
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
+      const [{ dataUrl: imgData, width, height }, { jsPDF }] =
+        await Promise.all([captureA4Png(0.95), import("jspdf")]);
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
       });
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 8;
       const contentWidth = pageWidth - margin * 2;
-      const rect = reportRef.current.getBoundingClientRect();
-      const contentHeight = (rect.height * contentWidth) / rect.width;
+      const contentHeight = (height * contentWidth) / width;
 
       let heightLeft = contentHeight;
       let position = margin;
 
-      pdf.addImage(imgData, "PNG", margin, position, contentWidth, contentHeight);
+      pdf.addImage(
+        imgData,
+        "PNG",
+        margin,
+        position,
+        contentWidth,
+        contentHeight
+      );
       heightLeft -= pageHeight - margin * 2;
 
       while (heightLeft > 0) {
         position = heightLeft - contentHeight + margin;
         pdf.addPage();
-        pdf.addImage(imgData, "PNG", margin, position, contentWidth, contentHeight);
+        pdf.addImage(
+          imgData,
+          "PNG",
+          margin,
+          position,
+          contentWidth,
+          contentHeight
+        );
         heightLeft -= pageHeight - margin * 2;
       }
 
@@ -265,7 +322,7 @@ export function ReportCardView({
             />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg sm:text-2xl font-black uppercase tracking-wide text-[#3D1902]">
+            <h1 className="font-display text-xl sm:text-3xl font-bold uppercase tracking-wide text-[#3D1902]">
               The Benedictine Academy
             </h1>
             <p className="text-xs sm:text-sm font-semibold text-[#8B5E3C] uppercase tracking-wider">
@@ -336,8 +393,8 @@ export function ReportCardView({
               <thead>
                 <tr className="bg-[#FAF7F2] text-[#3D1902] border-b border-[#8B5E3C]/20">
                   <th className="text-left py-2.5 px-3 font-bold">Subject</th>
-                  <th className="text-center py-2.5 px-2 font-bold">1st CA (20)</th>
-                  <th className="text-center py-2.5 px-2 font-bold">2nd CA (20)</th>
+                  <th className="text-center py-2.5 px-2 font-bold">1st Test (20)</th>
+                  <th className="text-center py-2.5 px-2 font-bold">2nd Test (20)</th>
                   <th className="text-center py-2.5 px-2 font-bold">Exam (60)</th>
                   <th className="text-center py-2.5 px-2 font-bold">Total (100)</th>
                   <th className="text-center py-2.5 px-3 font-bold">Grade</th>

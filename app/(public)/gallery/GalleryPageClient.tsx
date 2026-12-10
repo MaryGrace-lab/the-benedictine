@@ -1,214 +1,74 @@
 // app/(public)/gallery/GalleryPageClient.tsx
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Maximize2, X } from 'lucide-react';
-import { galleryImages, categories, GalleryImage } from './_data/galleryImages';
-import HeroSection from './_components/HeroSection';
+import React, { useState, useMemo } from "react";
+import { galleryImages, categories } from "./_data/galleryImages";
+import { PageHero } from "@/components/PublicLayout/PageHero";
+import GalleryLightbox from "@/components/ui/GalleryLightbox";
 
-// ────────────── Filter Bar ──────────────
-function FilterBar({
-  filter,
-  setFilter,
-}: {
-  filter: string;
-  setFilter: (cat: string) => void;
-}) {
-  return (
-    <div
-      className="flex flex-wrap items-center justify-start gap-3 mb-12"
-      role="tablist"
-      aria-label="Gallery filters"
-    >
-      {categories.map((cat) => (
-        <button
-          key={cat}
-          role="tab"
-          aria-selected={filter === cat}
-          onClick={() => setFilter(cat)}
-          className={`px-6 py-2 rounded-full text-sm font-bold transition-all duration-300 ${
-            filter === cat
-              ? 'bg-brand-gold text-brand-gold-foreground shadow-lg shadow-primary/20'
-              : 'bg-muted text-muted-foreground hover:bg-muted'
-          }`}
-        >
-          {cat}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// ────────────── Gallery Card ──────────────
-function GalleryCard({
-  image,
-  onSelect,
-}: {
-  image: GalleryImage;
-  onSelect: (src: string) => void;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.3 }}
-      className="group relative cursor-pointer"
-      onClick={() => onSelect(image.src)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect(image.src);
-        }
-      }}
-      tabIndex={0}
-      role="button"
-      aria-label={`View ${image.title}`}
-    >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted shadow-md">
-        <Image
-          src={image.src}
-          alt={image.title}
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-          className="object-cover transition-transform duration-700 group-hover:scale-110"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-brand-gold text-xs font-bold uppercase tracking-widest mb-1">
-                {image.category}
-              </p>
-              <h3 className="text-white font-bold text-lg">{image.title}</h3>
-            </div>
-            <div className="bg-white/20 backdrop-blur-md p-2 rounded-full text-white">
-              <Maximize2 className="w-5 h-5" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ────────────── Gallery Grid ──────────────
-function GalleryGrid({
-  images,
-  onSelect,
-}: {
-  images: GalleryImage[];
-  onSelect: (src: string) => void;
-}) {
-  return (
-    <motion.div
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-    >
-      <AnimatePresence mode="popLayout">
-        {images.map((img) => (
-          <GalleryCard key={img.id} image={img} onSelect={onSelect} />
-        ))}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-// ────────────── Lightbox ──────────────
-function Lightbox({
-  selectedImage,
-  onClose,
-}: {
-  selectedImage: string | null;
-  onClose: () => void;
-}) {
-  // Handle ESC key
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (selectedImage) {
-      document.addEventListener('keydown', handleEsc);
-    }
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [selectedImage, onClose]);
-
-  return (
-    <AnimatePresence>
-      {selectedImage && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex items-center justify-center p-4 md:p-10"
-          onClick={onClose}
-          tabIndex={0}
-        >
-          <button
-            onClick={onClose}
-            aria-label="Close preview"
-            className="absolute top-6 right-6 p-3 bg-white/10 hover:bg-white/20 rounded-full text-white transition-colors z-10"
-          >
-            <X className="w-6 h-6" />
-          </button>
-
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
-            className="relative w-full h-full max-w-5xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Image
-              src={selectedImage}
-              alt="Full screen preview"
-              fill
-              className="object-contain rounded-lg"
-              quality={90}
-            />
-          </motion.div>
-
-          <p className="absolute bottom-4 text-white/50 text-xs">
-            Press Escape to close
-          </p>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-// ────────────── Main Page Component ──────────────
 export default function GalleryPageClient() {
-  const [filter, setFilter] = useState('All');
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [filter, setFilter] = useState("All");
 
-  const filteredImages =
-    filter === 'All'
-      ? galleryImages
-      : galleryImages.filter((img) => img.category === filter);
+  const filteredImages = useMemo(() => {
+    const list =
+      filter === "All"
+        ? galleryImages
+        : galleryImages.filter((img) => img.category === filter);
+    return list.map((img) => ({
+      src: img.src,
+      alt: img.title,
+      title: img.title,
+      category: img.category,
+    }));
+  }, [filter]);
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <HeroSection />
-      </motion.div>
+      <PageHero
+        eyebrow="Campus Life"
+        title={
+          <>
+            Our School <span className="text-brand-gold">Gallery</span>
+          </>
+        }
+        description="Explore snapshots of classroom discovery, laboratory practicals, student excursions, and community celebrations."
+      />
 
-      <section className="py-16">
+      <section className="py-14 md:py-20">
         <div className="content-container">
-          <FilterBar filter={filter} setFilter={setFilter} />
-          <GalleryGrid images={filteredImages} onSelect={setSelectedImage} />
+          <div
+            className="mb-10 flex flex-wrap items-center gap-2.5"
+            role="tablist"
+            aria-label="Gallery category filters"
+          >
+            {categories.map((cat) => {
+              const active = filter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(cat)}
+                  className={`min-h-10 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+                    active
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <GalleryLightbox
+            images={filteredImages}
+            columns={3}
+            aspectRatio="landscape"
+          />
         </div>
       </section>
-
-      <Lightbox
-        selectedImage={selectedImage}
-        onClose={() => setSelectedImage(null)}
-      />
     </div>
   );
 }

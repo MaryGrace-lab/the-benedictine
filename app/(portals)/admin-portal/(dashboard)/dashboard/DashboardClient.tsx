@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -18,20 +19,26 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Search,
 } from "lucide-react";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -41,15 +48,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatTerm, formatScore } from "@/lib/constants";
+import { ChartCardSkeleton } from "@/components/portals/skeletons";
+import { formatTerm, formatScore, SCHOOL_CLASSES } from "@/lib/constants";
 import { calculateGrade } from "@/lib/grading";
+import type { ClassBreakdownItem } from "./ClassCompletionChart";
 
-interface ClassBreakdown {
-  className: string;
-  totalStudents: number;
-  uploadedStudents: number;
-  completionPct: number;
-}
+const ClassCompletionChart = dynamic(() => import("./ClassCompletionChart"), {
+  ssr: false,
+  loading: () => <ChartCardSkeleton />,
+});
 
 interface RecentResult {
   id: string;
@@ -74,7 +81,7 @@ interface Props {
     completionPct: number;
   };
   activeSession: { id: string; year: string; term: string } | null;
-  classBreakdown: ClassBreakdown[];
+  classBreakdown: ClassBreakdownItem[];
   recentResults: RecentResult[];
   pendingStudents: { studentId: string; name: string; class: string }[];
 }
@@ -84,7 +91,6 @@ const PAGE_SIZE = 10;
 function usePagination<T>(items: T[]) {
   const [page, setPage] = React.useState(1);
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  // Keep the page in range when the list shrinks after a refresh.
   const current = Math.min(page, pageCount);
   const start = (current - 1) * PAGE_SIZE;
   return {
@@ -131,10 +137,10 @@ function TablePagination({
           disabled={page <= 1}
           aria-label="Previous page"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">Previous</span>
         </Button>
-        <span className="text-xs font-medium text-foreground tabular-nums">
+        <span className="text-xs font-medium tabular-nums text-foreground">
           Page {page} of {pageCount}
         </span>
         <Button
@@ -145,14 +151,16 @@ function TablePagination({
           aria-label="Next page"
         >
           <span className="hidden sm:inline">Next</span>
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
       </div>
     </nav>
   );
 }
 
-function getGradeVariant(avg: number | null): "success" | "default" | "warning" | "destructive" | "secondary" {
+function getGradeVariant(
+  avg: number | null
+): "success" | "default" | "warning" | "destructive" | "secondary" {
   if (avg === null || avg === undefined) return "secondary";
   const g = calculateGrade(avg);
   if (g === "A") return "success";
@@ -171,8 +179,40 @@ export default function DashboardClient({
 }: Props) {
   const router = useRouter();
   const [refreshing, setRefreshing] = React.useState(false);
-  const recentPage = usePagination(recentResults);
-  const pendingPage = usePagination(pendingStudents);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [classFilter, setClassFilter] = React.useState("ALL");
+
+  const filteredRecent = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return recentResults.filter((item) => {
+      if (classFilter !== "ALL" && item.studentClass !== classFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.studentName.toLowerCase().includes(q) ||
+        item.studentId.toLowerCase().includes(q) ||
+        item.uploadedByName.toLowerCase().includes(q)
+      );
+    });
+  }, [recentResults, searchQuery, classFilter]);
+
+  const filteredPending = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return pendingStudents.filter((item) => {
+      if (classFilter !== "ALL" && item.class !== classFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.studentId.toLowerCase().includes(q)
+      );
+    });
+  }, [pendingStudents, searchQuery, classFilter]);
+
+  const recentPage = usePagination(filteredRecent);
+  const pendingPage = usePagination(filteredPending);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -183,12 +223,12 @@ export default function DashboardClient({
   return (
     <div className="space-y-6">
       {/* ── Welcome Header & Quick Actions ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Welcome back, {adminName}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             Live overview of student enrollment, teacher result uploads, and
             active term progress.
           </p>
@@ -202,42 +242,45 @@ export default function DashboardClient({
             className="gap-1.5"
           >
             <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
             Sync Now
           </Button>
           <Button asChild size="sm" className="gap-1.5">
             <Link href="/admin-portal/students/create">
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="size-4" aria-hidden="true" />
               Add Students
             </Link>
           </Button>
           <Button asChild variant="secondary" size="sm" className="gap-1.5">
             <Link href="/admin-portal/results/bulk-upload">
-              <FileSpreadsheet className="h-4 w-4" />
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
               Bulk Upload
             </Link>
           </Button>
         </div>
       </div>
 
-      {/* ── KPI Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="py-5">
-          <CardContent className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Total Students
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
-                {stats.totalStudents}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Users className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+      {/* ── Clickable KPI Cards ── */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/admin-portal/students" className="group block">
+          <Card className="h-full py-5 transition-colors hover:border-primary/40">
+            <CardContent className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Total Students
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+                  {stats.totalStudents}
+                </p>
+              </div>
+              <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-105">
+                <Users className="size-5" aria-hidden="true" />
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
 
         <Card className="py-5">
           <CardContent className="space-y-2.5">
@@ -246,7 +289,7 @@ export default function DashboardClient({
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Active Term Uploaded
                 </p>
-                <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
                   {stats.activeSessionUploadedCount}
                   <span className="text-sm font-medium text-muted-foreground">
                     {" "}
@@ -254,8 +297,8 @@ export default function DashboardClient({
                   </span>
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-success/15 text-success">
-                <CheckCircle2 className="h-5 w-5" />
+              <div className="flex size-11 items-center justify-center rounded-xl bg-success/15 text-success">
+                <CheckCircle2 className="size-5" aria-hidden="true" />
               </div>
             </div>
             <div className="space-y-1">
@@ -267,52 +310,56 @@ export default function DashboardClient({
           </CardContent>
         </Card>
 
-        <Card className="py-5">
-          <CardContent className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Active Teachers
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
-                {stats.totalTeachers}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-gold/15 text-primary">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="py-5">
-          <CardContent className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Active Session
-              </p>
-              {activeSession ? (
-                <>
-                  <p className="text-lg sm:text-xl font-bold text-foreground mt-1 truncate">
-                    {activeSession.year}
-                  </p>
-                  <Badge variant="success" className="mt-1">
-                    {formatTerm(activeSession.term)}
-                  </Badge>
-                </>
-              ) : (
-                <p className="text-sm font-semibold text-destructive mt-1.5">
-                  No active session
+        <Link href="/admin-portal/teachers" className="group block">
+          <Card className="h-full py-5 transition-colors hover:border-primary/40">
+            <CardContent className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Active Teachers
                 </p>
-              )}
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
-              <CalendarDays className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+                  {stats.totalTeachers}
+                </p>
+              </div>
+              <div className="flex size-11 items-center justify-center rounded-xl bg-brand-gold/20 text-primary transition-transform group-hover:scale-105">
+                <GraduationCap className="size-5" aria-hidden="true" />
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/admin-portal/sessions" className="group block">
+          <Card className="h-full py-5 transition-colors hover:border-primary/40">
+            <CardContent className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Active Session
+                </p>
+                {activeSession ? (
+                  <>
+                    <p className="mt-1 truncate text-lg font-bold text-foreground sm:text-xl">
+                      {activeSession.year}
+                    </p>
+                    <Badge variant="success" className="mt-1">
+                      {formatTerm(activeSession.term)}
+                    </Badge>
+                  </>
+                ) : (
+                  <p className="mt-1.5 text-sm font-semibold text-destructive">
+                    No active session
+                  </p>
+                )}
+              </div>
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary transition-transform group-hover:scale-105">
+                <CalendarDays className="size-5" aria-hidden="true" />
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
-      {/* ── Class Result Progress & Chart ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* ── Class Result Progress & Lazy Chart ── */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="text-base sm:text-lg">
@@ -325,46 +372,7 @@ export default function DashboardClient({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={classBreakdown}
-                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis
-                    dataKey="className"
-                    tick={{ fontSize: 12 }}
-                    className="fill-muted-foreground"
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fontSize: 12 }}
-                    className="fill-muted-foreground"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--card)",
-                      borderColor: "var(--border)",
-                      borderRadius: "12px",
-                      color: "var(--foreground)",
-                    }}
-                  />
-                  <Bar
-                    dataKey="totalStudents"
-                    name="Enrolled"
-                    fill="var(--chart-2)"
-                    radius={[6, 6, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="uploadedStudents"
-                    name="Results Uploaded"
-                    fill="var(--chart-1)"
-                    radius={[6, 6, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <ClassCompletionChart data={classBreakdown} />
           </CardContent>
         </Card>
 
@@ -383,11 +391,11 @@ export default function DashboardClient({
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <Link
                     href={`/admin-portal/students?class=${encodeURIComponent(item.className)}`}
-                    className="font-semibold text-foreground hover:text-primary transition-colors"
+                    className="font-semibold text-foreground transition-colors hover:text-primary"
                   >
                     {item.className}
                   </Link>
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="tabular-nums text-muted-foreground">
                     <strong className="text-foreground">
                       {item.uploadedStudents}
                     </strong>{" "}
@@ -403,7 +411,7 @@ export default function DashboardClient({
 
       {/* ── Uploaded Results Feed & Pending Tracker ── */}
       <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <CardTitle className="text-base sm:text-lg">
               Result Upload Tracking
@@ -416,112 +424,119 @@ export default function DashboardClient({
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link href="/admin-portal/results/upload">
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="size-3.5" aria-hidden="true" />
                 Upload Single
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link href="/admin-portal/results/edit">
-                <FilePenLine className="h-3.5 w-3.5" />
+                <FilePenLine className="size-3.5" aria-hidden="true" />
                 Edit Results
               </Link>
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="space-y-4">
+          {/* Quick Search & Class Filter */}
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Filter results by student name, ID, or uploader"
+                placeholder="Search student name, Card ID, or staff..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={classFilter} onValueChange={setClassFilter}>
+              <SelectTrigger
+                aria-label="Filter tracking by class"
+                className="w-full sm:w-44"
+              >
+                <SelectValue placeholder="All Classes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Classes</SelectItem>
+                {SCHOOL_CLASSES.map((cls) => (
+                  <SelectItem key={cls} value={cls}>
+                    {cls}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <Tabs defaultValue="uploaded">
             <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="uploaded" className="gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Recent Uploads ({recentResults.length})
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                Recent Uploads ({filteredRecent.length})
               </TabsTrigger>
               <TabsTrigger value="pending" className="gap-1.5">
-                <Clock className="h-3.5 w-3.5" />
-                Pending Active Term ({pendingStudents.length})
+                <Clock className="size-3.5" aria-hidden="true" />
+                Pending Active Term ({filteredPending.length})
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="uploaded">
-              {recentResults.length === 0 ? (
+              {filteredRecent.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-                  No results have been uploaded yet.
+                  No uploaded results match your current filter.
                 </div>
               ) : (
-                <Table ariaLabel="Recent student result uploads">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Class</TableHead>
-                      <TableHead>Session</TableHead>
-                      <TableHead>Average</TableHead>
-                      <TableHead>Uploaded By</TableHead>
-                      <TableHead>Updated</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  {/* Mobile Cards */}
+                  <div className="space-y-2.5 md:hidden">
                     {recentPage.rows.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <Link
-                            href={`/admin-portal/students/${item.studentId}`}
-                            className="font-semibold text-foreground hover:text-primary transition-colors block"
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <Link
+                              href={`/admin-portal/students/${item.studentId}`}
+                              className="block truncate font-semibold text-foreground hover:text-primary"
+                            >
+                              {item.studentName}
+                            </Link>
+                            <p className="font-mono text-xs text-muted-foreground">
+                              {item.studentId} · {item.studentClass}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={getGradeVariant(item.percentageAvg)}
+                            className="shrink-0"
                           >
-                            {item.studentName}
-                          </Link>
-                          <span className="text-xs font-mono text-muted-foreground">
-                            {item.studentId}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">{item.studentClass}</Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {item.sessionYear} · {formatTerm(item.sessionTerm)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={getGradeVariant(item.percentageAvg)}>
                             {formatScore(item.percentageAvg, "%")}
                             {item.percentageAvg !== null &&
                             item.percentageAvg !== undefined
                               ? ` (${calculateGrade(item.percentageAvg)})`
                               : ""}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <span className="font-medium text-foreground">
-                            {item.uploadedByName}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span>
+                            {item.sessionYear} · {formatTerm(item.sessionTerm)} · By{" "}
+                            <strong className="text-foreground">
+                              {item.uploadedByName}
+                            </strong>
                           </span>
-                          {item.uploadedByRole && (
-                            <span className="ml-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                              ({item.uploadedByRole})
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {new Date(item.updatedAt).toLocaleDateString(
-                            undefined,
-                            {
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            }
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <Button asChild variant="ghost" size="sm">
+                          <div className="flex gap-1.5">
+                            <Button asChild size="sm" variant="ghost">
                               <Link
                                 href={`/admin-portal/students/${item.studentId}`}
-                                className="gap-1"
                               >
                                 View
-                                <ArrowUpRight className="h-3.5 w-3.5" />
                               </Link>
                             </Button>
-                            <Button asChild variant="outline" size="sm">
+                            <Button asChild size="sm" variant="outline">
                               <Link
                                 href={`/admin-portal/results/edit?studentId=${encodeURIComponent(item.studentId)}&sessionId=${encodeURIComponent(item.sessionId)}`}
                               >
@@ -529,11 +544,105 @@ export default function DashboardClient({
                               </Link>
                             </Button>
                           </div>
-                        </TableCell>
-                      </TableRow>
+                        </div>
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block">
+                    <Table ariaLabel="Recent student result uploads">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Student</TableHead>
+                          <TableHead>Class</TableHead>
+                          <TableHead>Session</TableHead>
+                          <TableHead>Average</TableHead>
+                          <TableHead>Uploaded By</TableHead>
+                          <TableHead>Updated</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentPage.rows.map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              <Link
+                                href={`/admin-portal/students/${item.studentId}`}
+                                className="block font-semibold text-foreground transition-colors hover:text-primary"
+                              >
+                                {item.studentName}
+                              </Link>
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {item.studentId}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {item.studentClass}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                              {item.sessionYear} · {formatTerm(item.sessionTerm)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={getGradeVariant(item.percentageAvg)}
+                              >
+                                {formatScore(item.percentageAvg, "%")}
+                                {item.percentageAvg !== null &&
+                                item.percentageAvg !== undefined
+                                  ? ` (${calculateGrade(item.percentageAvg)})`
+                                  : ""}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs">
+                              <span className="font-medium text-foreground">
+                                {item.uploadedByName}
+                              </span>
+                              {item.uploadedByRole && (
+                                <span className="ml-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                                  ({item.uploadedByRole})
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                              {new Date(item.updatedAt).toLocaleDateString(
+                                undefined,
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <Button asChild variant="ghost" size="sm">
+                                  <Link
+                                    href={`/admin-portal/students/${item.studentId}`}
+                                    className="gap-1"
+                                  >
+                                    View
+                                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                  </Link>
+                                </Button>
+                                <Button asChild variant="outline" size="sm">
+                                  <Link
+                                    href={`/admin-portal/results/edit?studentId=${encodeURIComponent(item.studentId)}&sessionId=${encodeURIComponent(item.sessionId)}`}
+                                  >
+                                    Edit
+                                  </Link>
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
               <TablePagination
                 {...recentPage}
@@ -544,59 +653,91 @@ export default function DashboardClient({
 
             <TabsContent value="pending">
               {!activeSession ? (
-                <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-warning" />
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+                  <AlertCircle className="size-5 text-warning" aria-hidden="true" />
                   <span>
                     No active academic session selected. Activate a session in{" "}
                     <Link
                       href="/admin-portal/sessions"
-                      className="text-primary underline font-medium"
+                      className="font-medium text-primary underline"
                     >
                       Sessions
                     </Link>{" "}
                     to track pending results.
                   </span>
                 </div>
-              ) : pendingStudents.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-success/40 bg-success/5 py-10 text-center text-sm text-success font-medium">
-                  All enrolled students have compiled results for{" "}
-                  {activeSession.year} ({formatTerm(activeSession.term)})!
+              ) : filteredPending.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-success/40 bg-success/5 py-10 text-center text-sm font-medium text-success">
+                  {pendingStudents.length === 0
+                    ? `All enrolled students have compiled results for ${activeSession.year} (${formatTerm(activeSession.term)})!`
+                    : "No pending students match your current filter."}
                 </div>
               ) : (
-                <Table ariaLabel="Students pending result uploads">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Card ID</TableHead>
-                      <TableHead>Class</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  {/* Mobile Cards */}
+                  <div className="space-y-2.5 md:hidden">
                     {pendingPage.rows.map((stu) => (
-                      <TableRow key={stu.studentId}>
-                        <TableCell className="font-semibold text-foreground">
-                          {stu.name}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {stu.studentId}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">{stu.class}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button asChild size="sm" variant="outline">
-                            <Link
-                              href={`/admin-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
-                            >
-                              Upload Result
-                            </Link>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                      <div
+                        key={stu.studentId}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-foreground">
+                            {stu.name}
+                          </p>
+                          <p className="font-mono text-xs text-muted-foreground">
+                            {stu.studentId} · {stu.class}
+                          </p>
+                        </div>
+                        <Button asChild size="sm" variant="outline" className="shrink-0">
+                          <Link
+                            href={`/admin-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
+                          >
+                            Upload
+                          </Link>
+                        </Button>
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block">
+                    <Table ariaLabel="Students pending result uploads">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Student</TableHead>
+                          <TableHead>Card ID</TableHead>
+                          <TableHead>Class</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {pendingPage.rows.map((stu) => (
+                          <TableRow key={stu.studentId}>
+                            <TableCell className="font-semibold text-foreground">
+                              {stu.name}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {stu.studentId}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">{stu.class}</Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button asChild size="sm" variant="outline">
+                                <Link
+                                  href={`/admin-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
+                                >
+                                  Upload Result
+                                </Link>
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
               {activeSession && (
                 <TablePagination

@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import ELearningPageClient from './ELearningPageClient';
 
 export const metadata: Metadata = {
-  title: 'E-Learning | The Benedictine Academy',
+  title: 'E-Learning',
   description:
     'Our online learning platform is coming soon. Stay tuned for a transformative digital classroom experience.',
 };

@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BulkMatrixSkeleton } from "@/components/portals/skeletons";
 import {
   Card,
   CardContent,
@@ -426,8 +427,8 @@ export function BulkResultUploader({
       "Card ID",
       "Student Name",
       "Department",
-      "1st CA (20)",
-      "2nd CA (20)",
+      "1st Test (20)",
+      "2nd Test (20)",
       "Exam (60)",
     ];
 
@@ -468,8 +469,8 @@ export function BulkResultUploader({
 
       const preview = rows.map((raw, idx) => {
         const cardId = getCellByAliases(raw, ["Card ID", "studentId", "Student ID"]);
-        const rawT1 = getCellByAliases(raw, ["1st CA (20)", "1st CA", "firstTest", "Test 1"]);
-        const rawT2 = getCellByAliases(raw, ["2nd CA (20)", "2nd CA", "secondTest", "Test 2"]);
+        const rawT1 = getCellByAliases(raw, ["1st Test (20)", "1st Test", "1st CA (20)", "1st CA", "firstTest", "Test 1"]);
+        const rawT2 = getCellByAliases(raw, ["2nd Test (20)", "2nd Test", "2nd CA (20)", "2nd CA", "secondTest", "Test 2"]);
         const rawEx = getCellByAliases(raw, ["Exam (60)", "Exam", "exam"]);
 
         const t1 = parseOptionalNumber(rawT1);
@@ -482,8 +483,8 @@ export function BulkResultUploader({
         if (!cardId) error = "Missing Card ID";
         else if (!stu)
           error = `Student not in ${selectedClass}${activeSubject?.stream && activeSubject.stream !== "ALL" ? ` (${activeSubject.stream})` : ""}`;
-        else if (t1 !== null && (t1 < 0 || t1 > 20)) error = "1st CA must be 0–20";
-        else if (t2 !== null && (t2 < 0 || t2 > 20)) error = "2nd CA must be 0–20";
+        else if (t1 !== null && (t1 < 0 || t1 > 20)) error = "1st Test must be 0–20";
+        else if (t2 !== null && (t2 < 0 || t2 > 20)) error = "2nd Test must be 0–20";
         else if (ex !== null && (ex < 0 || ex > 60)) error = "Exam must be 0–60";
         else if (t1 === null && t2 === null && ex === null)
           error = "All scores blank (will skip)";
@@ -795,12 +796,7 @@ export function BulkResultUploader({
 
       {/* ── Two Upload Modes: In-Browser Matrix OR CSV/Excel ── */}
       {loadingContext ? (
-        <Card className="py-12">
-          <CardContent className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            Loading class roster and existing scores...
-          </CardContent>
-        </Card>
+        <BulkMatrixSkeleton />
       ) : (
         <Tabs defaultValue="matrix">
           <TabsList className="w-full sm:w-auto">
@@ -883,12 +879,14 @@ export function BulkResultUploader({
                   <Table ariaLabel="Bulk student score grid">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Student</TableHead>
-                        <TableHead className="w-28 text-center">
-                          1st CA (20)
+                        <TableHead className="sticky left-0 z-20 min-w-[180px] bg-card shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                          Student
                         </TableHead>
                         <TableHead className="w-28 text-center">
-                          2nd CA (20)
+                          1st Test (20)
+                        </TableHead>
+                        <TableHead className="w-28 text-center">
+                          2nd Test (20)
                         </TableHead>
                         <TableHead className="w-28 text-center">
                           Exam (60)
@@ -916,7 +914,7 @@ export function BulkResultUploader({
                             key={stu.studentId}
                             className={invalid ? "bg-destructive/5" : undefined}
                           >
-                            <TableCell>
+                            <TableCell className="sticky left-0 z-10 bg-card shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">
                               <p className="font-semibold text-foreground">
                                 {stu.lastName}, {stu.firstName}
                               </p>
@@ -1063,7 +1061,7 @@ export function BulkResultUploader({
                       {sheetFileName || "Upload completed .csv or .xlsx score sheet"}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Columns: Card ID, 1st CA (20), 2nd CA (20), Exam (60).
+                      Columns: Card ID, 1st Test (20), 2nd Test (20), Exam (60).
                     </p>
                   </div>
                   <input
@@ -1117,8 +1115,8 @@ export function BulkResultUploader({
                         <TableRow>
                           <TableHead>Card ID</TableHead>
                           <TableHead>Student</TableHead>
-                          <TableHead className="text-center">1st CA</TableHead>
-                          <TableHead className="text-center">2nd CA</TableHead>
+                          <TableHead className="text-center">1st Test</TableHead>
+                          <TableHead className="text-center">2nd Test</TableHead>
                           <TableHead className="text-center">Exam</TableHead>
                           <TableHead>Status</TableHead>
                         </TableRow>

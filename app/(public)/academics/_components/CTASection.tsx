@@ -1,25 +1,29 @@
-import React from 'react';
-import Link from 'next/link';
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function CTASection({ currentYear }: { currentYear: number }) {
   const nextYear = currentYear + 1;
 
   return (
-    <section className="bg-muted py-20 px-6">
-      <div className="max-w-4xl mx-auto text-center border border-border p-12 rounded-3xl bg-white/50 backdrop-blur-sm">
-        <h3 className="text-3xl font-serif mb-4">
-          Ready to join our community?
-        </h3>
-        <p className="text-muted-foreground mb-8">
-          Admissions for the {currentYear}/{String(nextYear).slice(-2)} academic
-          session are now open.
+    <section className="border-t border-border bg-muted/50 px-4 py-16 md:py-20">
+      <div className="mx-auto max-w-4xl rounded-3xl border border-border bg-card p-8 text-center shadow-card sm:p-12">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-primary">
+          {currentYear}/{String(nextYear).slice(-2)} Academic Session
         </p>
-        <Link
-          href="/admission"
-          className="px-10 py-4 border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-all rounded-full font-bold inline-block"
-        >
-          Start Your Application
-        </Link>
+        <h3 className="font-display mb-4 text-3xl font-bold text-foreground sm:text-4xl">
+          Ready to Join Our Academy?
+        </h3>
+        <p className="mx-auto mb-8 max-w-xl text-sm text-muted-foreground sm:text-base">
+          Admissions for the {currentYear}/{String(nextYear).slice(-2)} academic
+          session are now open across Nursery, Primary, and Secondary schools.
+        </p>
+        <Button asChild size="lg" className="h-12 rounded-full px-8 font-bold">
+          <Link href="/admission/apply">
+            Start Your Application
+            <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
     </section>
   );

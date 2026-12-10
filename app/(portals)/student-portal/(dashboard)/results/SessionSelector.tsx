@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Loader2 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -27,17 +27,36 @@ export default function SessionSelector({
   currentSessionId: string;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const handleChange = (id: string) => {
+    startTransition(() => {
+      router.push(`/student-portal/results?session=${encodeURIComponent(id)}`);
+    });
+  };
 
   return (
-    <div className="flex items-center gap-2 w-full sm:w-auto">
-      <CalendarDays className="h-4 w-4 text-primary shrink-0" />
+    <div className="flex w-full items-center gap-2 sm:w-auto">
+      {isPending ? (
+        <Loader2
+          className="size-4 shrink-0 animate-spin text-primary"
+          aria-hidden="true"
+        />
+      ) : (
+        <CalendarDays
+          className="size-4 shrink-0 text-primary"
+          aria-hidden="true"
+        />
+      )}
       <Select
         value={currentSessionId}
-        onValueChange={(id) =>
-          router.push(`/student-portal/results?session=${encodeURIComponent(id)}`)
-        }
+        onValueChange={handleChange}
+        disabled={isPending}
       >
-        <SelectTrigger className="w-full sm:w-64">
+        <SelectTrigger
+          className="w-full sm:w-64"
+          aria-label="Select academic session"
+        >
           <SelectValue placeholder="Select session" />
         </SelectTrigger>
         <SelectContent>
@@ -49,6 +68,11 @@ export default function SessionSelector({
           ))}
         </SelectContent>
       </Select>
+      {isPending && (
+        <span className="text-xs text-muted-foreground" role="status">
+          Loading term...
+        </span>
+      )}
     </div>
   );
 }

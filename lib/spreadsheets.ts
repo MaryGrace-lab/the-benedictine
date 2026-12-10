@@ -1,7 +1,6 @@
 // lib/spreadsheets.ts
 // Client-side CSV & Excel (.xlsx) parsing and template generation helpers
-
-import Papa from "papaparse";
+// All parser/writer libraries are dynamically imported on demand.
 
 export type ParsedSheetRow = Record<string, string>;
 
@@ -14,7 +13,11 @@ export async function parseSpreadsheetFile(
   const lower = file.name.toLowerCase();
 
   if (lower.endsWith(".csv") || file.type === "text/csv") {
-    const text = await file.text();
+    const [text, PapaModule] = await Promise.all([
+      file.text(),
+      import("papaparse"),
+    ]);
+    const Papa = PapaModule.default;
     const parsed = Papa.parse<Record<string, unknown>>(text, {
       header: true,
       skipEmptyLines: "greedy",
@@ -68,16 +71,26 @@ export async function parseSpreadsheetFile(
   throw new Error("Unsupported file format. Please upload a .csv or .xlsx file.");
 }
 
+function escapeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 /** Downloads an array of rows as a UTF-8 CSV file */
 export function downloadCsvFile(
   filename: string,
   headers: string[],
   rows: (string | number | null | undefined)[][]
 ) {
-  const csv = Papa.unparse({
-    fields: headers,
-    data: rows.map((r) => r.map((v) => (v === null || v === undefined ? "" : v))),
-  });
+  const lines = [
+    headers.map(escapeCsvCell).join(","),
+    ...rows.map((r) => r.map(escapeCsvCell).join(",")),
+  ];
+  const csv = lines.join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

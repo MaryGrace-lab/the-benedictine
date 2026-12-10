@@ -1,10 +1,8 @@
 // Root Layout — Server Component
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
-import PageTransition from "@/components/PageTransition";
 import StructuredData from "@/components/StructuredData";
-import { Toaster as HotToaster } from "react-hot-toast";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/portals/ThemeProvider";
 import { ServiceWorkerCleanup } from "@/components/portals/ServiceWorkerCleanup";
@@ -13,6 +11,13 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
+});
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  variable: "--font-cormorant",
 });
 
 export const metadata: Metadata = {
@@ -49,9 +54,9 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
   },
   openGraph: {
-    title: "The Benedictine Academy — Student Result Portal",
+    title: "The Benedictine Academy — Catholic Education Centre",
     description:
-      "Check your academic results online. The Benedictine Academy, Catholic Education Centre, Benin City.",
+      "Excellence in Catholic education, moral leadership, and online academic portal for The Benedictine Academy, Benin City.",
     url: "https://thebenedictineacademyportal.com",
     siteName: "The Benedictine Academy",
     locale: "en_NG",
@@ -61,11 +66,14 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "The Benedictine Academy — Catholic Education Centre",
     description:
-      "Official student result management portal for The Benedictine Academy, Benin City.",
+      "Official website and academic portal for The Benedictine Academy, Benin City.",
   },
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
@@ -79,14 +87,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${cormorant.variable}`}
+      suppressHydrationWarning
+    >
       <body className="font-sans min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider>
           <StructuredData />
           <ServiceWorkerCleanup />
           <SonnerToaster richColors position="top-center" />
-          <HotToaster position="top-center" />
-          <PageTransition>{children}</PageTransition>
+          {children}
         </ThemeProvider>
       </body>
     </html>

@@ -1,9 +1,6 @@
-// components/ui/AnnouncementBar.tsx
-"use client";
-
-import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Bell, ArrowRight } from 'lucide-react';
+// components/ui/AnnouncementBar.tsx — Crisp notice banner with WCAG AA contrast in Light & Dark
+import Link from "next/link";
+import { Bell, ArrowRight } from "lucide-react";
 
 interface AnnouncementBarProps {
   text: string;
@@ -11,30 +8,27 @@ interface AnnouncementBarProps {
   linkHref: string;
 }
 
-export default function AnnouncementBar({ text, linkText, linkHref }: AnnouncementBarProps) {
-  const shouldReduceMotion = useReducedMotion();
-
+export default function AnnouncementBar({
+  text,
+  linkText,
+  linkHref,
+}: AnnouncementBarProps) {
   return (
-    <div className="bg-brand-gold py-2.5 px-4 border-b border-black/5">
-      <div className="content-container flex items-center justify-center gap-3 text-foreground">
-        <motion.div
-          animate={shouldReduceMotion ? {} : { scale: [1, 1.15, 1] }}
-          transition={{ repeat: Infinity, duration: 2 }}
-          className="shrink-0"
-        >
-          <Bell className="w-4 h-4" aria-hidden="true" />
-        </motion.div>
-        <p className="text-xs md:text-sm font-bold font-sans text-center leading-tight">
-          <span className="uppercase tracking-wider mr-2 bg-hero text-white px-1.5 py-0.5 rounded text-[9px] md:text-[10px]">
+    <div className="border-b border-black/10 bg-brand-gold px-4 py-2.5 text-brand-gold-foreground">
+      <div className="content-container flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+        <div className="flex items-center gap-2">
+          <Bell className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="rounded bg-hero px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-hero-foreground">
             Notice
           </span>
-          {text}
-        </p>
+          <p className="text-xs font-semibold leading-snug sm:text-sm">{text}</p>
+        </div>
         <Link
           href={linkHref}
-          className="hidden sm:flex items-center gap-1 text-[10px] md:text-xs font-black uppercase tracking-wider hover:underline ml-2"
+          className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider underline-offset-4 hover:underline"
         >
-          {linkText} <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          {linkText}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
     </div>

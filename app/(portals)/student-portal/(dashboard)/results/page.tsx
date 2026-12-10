@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { FileText, ArrowLeft } from "lucide-react";
-import { getStudentFromSession, hasResultsUnlock } from "@/lib/jwt";
-import ConsumeUnlock from "@/components/ConsumeUnlock";
+import { hasResultsUnlock } from "@/lib/jwt";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,34 +16,22 @@ export default async function StudentResultsPage({
 }: {
   searchParams: Promise<{ session?: string }>;
 }) {
-  const sessionStudentId = await getStudentFromSession();
-  const params = await searchParams;
-
-  if (!sessionStudentId) {
-    redirect("/student-portal/login");
-  }
-
-  // PIN gate protection
-  const unlocked = await hasResultsUnlock(sessionStudentId);
-  if (!unlocked) {
-    redirect("/student-portal/results/unlock");
-  }
-
-  const studentProfile = await prisma.student.findUnique({
-    where: { studentId: sessionStudentId },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      class: true,
-      studentId: true,
-      studentType: true,
-      guardianName: true,
-    },
-  });
+  const [studentProfile, params] = await Promise.all([
+    getAuthenticatedStudent(),
+    searchParams,
+  ]);
 
   if (!studentProfile) {
     redirect("/student-portal/login");
+  }
+
+  // PIN gate protection — preserve ?session= across unlock redirect
+  const unlocked = await hasResultsUnlock(studentProfile.studentId);
+  if (!unlocked) {
+    const unlockUrl = params.session
+      ? `/student-portal/results/unlock?session=${encodeURIComponent(params.session)}`
+      : "/student-portal/results/unlock";
+    redirect(unlockUrl);
   }
 
   const availableSessions = await prisma.academicSession.findMany({
@@ -59,7 +47,6 @@ export default async function StudentResultsPage({
   if (!availableSessions.length) {
     return (
       <div className="space-y-4">
-        <ConsumeUnlock />
         <Card className="max-w-lg mx-auto my-8">
           <CardContent className="py-12 text-center space-y-4">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground/50" />
@@ -124,8 +111,6 @@ export default async function StudentResultsPage({
 
   return (
     <div className="space-y-5">
-      <ConsumeUnlock />
-
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <SessionSelector
           sessions={availableSessions}

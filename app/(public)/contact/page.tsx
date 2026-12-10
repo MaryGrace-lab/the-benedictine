@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import ContactPageClient from './ContactPageClient';
 
 export const metadata: Metadata = {
-  title: 'Contact Us | The Benedictine Academy',
+  title: 'Contact Us',
   description:
     'Get in touch with The Benedictine Academy. Send us a message, call, or visit our campus.',
 };

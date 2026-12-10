@@ -2,9 +2,14 @@
 // Database-verified Teacher & Admin authorization helpers.
 // Never trusts stale JWT assignedClass claims — always loads live DB assignments.
 
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { isSss1Class, SSS1_STREAM } from "@/lib/subjects";
-import { getAdminFromSession, getTeacherFromSession } from "@/lib/jwt";
+import {
+  getAdminFromSession,
+  getStudentFromSession,
+  getTeacherFromSession,
+} from "@/lib/jwt";
 
 export interface TeacherScope {
   userId: string;
@@ -27,82 +32,126 @@ export interface TeacherScope {
   hasExplicitSubjectAssignments: boolean;
 }
 
-export async function getAuthenticatedTeacher(): Promise<TeacherScope | null> {
-  const session = await getTeacherFromSession();
-  if (!session) return null;
+export const getAuthenticatedTeacher = cache(
+  async (): Promise<TeacherScope | null> => {
+    const session = await getTeacherFromSession();
+    if (!session) return null;
 
-  const teacher = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      assignedClass: true,
-      assignments: {
-        include: {
-          subject: {
-            select: { id: true, name: true, level: true, stream: true },
+    const teacher = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        assignedClass: true,
+        assignments: {
+          include: {
+            subject: {
+              select: { id: true, name: true, level: true, stream: true },
+            },
           },
+          orderBy: [{ className: "asc" }, { subject: { name: "asc" } }],
         },
-        orderBy: [{ className: "asc" }, { subject: { name: "asc" } }],
       },
-    },
-  });
+    });
 
-  if (!teacher || teacher.role !== "TEACHER") {
-    return null;
+    if (!teacher || teacher.role !== "TEACHER") {
+      return null;
+    }
+
+    const classSet = new Set<string>();
+    if (teacher.assignedClass) classSet.add(teacher.assignedClass);
+    for (const a of teacher.assignments) {
+      classSet.add(a.className);
+    }
+
+    return {
+      userId: teacher.id,
+      name: teacher.name,
+      email: teacher.email,
+      homeroomClass: teacher.assignedClass,
+      assignments: teacher.assignments.map((a) => ({
+        id: a.id,
+        className: a.className,
+        subjectId: a.subjectId,
+        subjectName: a.subject.name,
+        subjectLevel: a.subject.level,
+        subjectStream: a.subject.stream,
+      })),
+      assignedClasses: Array.from(classSet).sort(),
+      hasExplicitSubjectAssignments: teacher.assignments.length > 0,
+    };
   }
+);
 
-  const classSet = new Set<string>();
-  if (teacher.assignedClass) classSet.add(teacher.assignedClass);
-  for (const a of teacher.assignments) {
-    classSet.add(a.className);
+export const getAuthenticatedAdmin = cache(
+  async (): Promise<{
+    userId: string;
+    name: string;
+    email: string;
+    role: "ADMIN";
+  } | null> => {
+    const session = await getAdminFromSession();
+    if (!session) return null;
+
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, name: true, email: true, role: true },
+    });
+
+    if (!admin || admin.role !== "ADMIN") {
+      return null;
+    }
+
+    return {
+      userId: admin.id,
+      name: admin.name,
+      email: admin.email,
+      role: "ADMIN",
+    };
   }
+);
 
-  return {
-    userId: teacher.id,
-    name: teacher.name,
-    email: teacher.email,
-    homeroomClass: teacher.assignedClass,
-    assignments: teacher.assignments.map((a) => ({
-      id: a.id,
-      className: a.className,
-      subjectId: a.subjectId,
-      subjectName: a.subject.name,
-      subjectLevel: a.subject.level,
-      subjectStream: a.subject.stream,
-    })),
-    assignedClasses: Array.from(classSet).sort(),
-    hasExplicitSubjectAssignments: teacher.assignments.length > 0,
-  };
+export interface AuthenticatedStudent {
+  id: string;
+  studentId: string;
+  schoolId: string | null;
+  firstName: string;
+  lastName: string;
+  class: string;
+  studentType: string | null;
+  gender: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  createdAt: Date;
 }
 
-export async function getAuthenticatedAdmin(): Promise<{
-  userId: string;
-  name: string;
-  email: string;
-  role: "ADMIN";
-} | null> {
-  const session = await getAdminFromSession();
-  if (!session) return null;
+export const getAuthenticatedStudent = cache(
+  async (): Promise<AuthenticatedStudent | null> => {
+    const sessionStudentId = await getStudentFromSession();
+    if (!sessionStudentId) return null;
 
-  const admin = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { id: true, name: true, email: true, role: true },
-  });
+    const student = await prisma.student.findUnique({
+      where: { studentId: sessionStudentId },
+      select: {
+        id: true,
+        studentId: true,
+        schoolId: true,
+        firstName: true,
+        lastName: true,
+        class: true,
+        studentType: true,
+        gender: true,
+        guardianName: true,
+        guardianPhone: true,
+        createdAt: true,
+      },
+    });
 
-  if (!admin || admin.role !== "ADMIN") {
-    return null;
+    return student ?? null;
   }
-
-  return {
-    userId: admin.id,
-    name: admin.name,
-    email: admin.email,
-    role: "ADMIN",
-  };
-}
+);
 
 export type PortalStaffActor =
   | { kind: "ADMIN"; userId: string; name: string; email: string }

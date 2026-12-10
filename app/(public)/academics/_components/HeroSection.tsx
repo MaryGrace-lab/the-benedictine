@@ -12,9 +12,10 @@ export default function HeroSection({ scrollToRef }: HeroSectionProps) {
       {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="/slide-1.jpg"
+          src="/classroom.jpg"
           alt=""
           fill
+          sizes="100vw"
           className="object-cover opacity-30 scale-105"
           priority
           aria-hidden="true"

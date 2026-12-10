@@ -44,24 +44,21 @@ export default async function TeacherStudentProfilePage({
     redirect("/teacher-portal/students");
   }
 
-  const summaries = await prisma.resultSummary.findMany({
-    where: { studentId: student.id },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      session: { select: { id: true, year: true, term: true, isActive: true } },
-      uploadedBy: { select: { name: true } },
-    },
-  });
-
-  const sessionIds = summaries.map((s) => s.sessionId);
-  const counts =
-    sessionIds.length > 0
-      ? await prisma.result.groupBy({
-          by: ["sessionId"],
-          where: { studentId: student.id, sessionId: { in: sessionIds } },
-          _count: { id: true },
-        })
-      : [];
+  const [summaries, counts] = await Promise.all([
+    prisma.resultSummary.findMany({
+      where: { studentId: student.id },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        session: { select: { id: true, year: true, term: true, isActive: true } },
+        uploadedBy: { select: { name: true } },
+      },
+    }),
+    prisma.result.groupBy({
+      by: ["sessionId"],
+      where: { studentId: student.id },
+      _count: { id: true },
+    }),
+  ]);
   const countsMap = new Map(counts.map((c) => [c.sessionId, c._count.id]));
 
   return (

@@ -8,12 +8,12 @@ import {
   BookOpen,
   FilePenLine,
   FileText,
-  Loader2,
   Phone,
   TrendingUp,
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ReportCardSkeleton } from "@/components/portals/skeletons";
 import {
   Card,
   CardContent,
@@ -317,10 +317,7 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
             <DialogTitle>Official Student Report Card</DialogTitle>
           </DialogHeader>
           {loadingReport ? (
-            <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              Loading report card...
-            </div>
+            <ReportCardSkeleton />
           ) : reportData ? (
             <ReportCardView data={reportData} />
           ) : null}

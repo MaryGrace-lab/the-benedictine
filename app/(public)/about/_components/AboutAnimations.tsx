@@ -116,7 +116,7 @@ export function HistoryContent() {
           Our Journey
         </h2>
         <div
-          className="space-y-6 text-muted-foreground text-lg leading-relaxed text-justify"
+          className="space-y-6 text-muted-foreground text-base sm:text-lg leading-relaxed"
           lang="en"
         >
           <p>
@@ -192,7 +192,7 @@ export function MissionCard({ iconKey, title, text }: MissionCardProps) {
       </div>
       <h3 className="text-3xl font-heading font-bold mb-4">{title}</h3>
       <p
-        className="text-muted-foreground text-lg leading-relaxed text-justify"
+        className="text-muted-foreground text-base sm:text-lg leading-relaxed"
         lang="en"
       >
         {text}

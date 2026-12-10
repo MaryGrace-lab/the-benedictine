@@ -1,91 +1,120 @@
 // components/ui/TestimonialCarousel.tsx
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Star } from 'lucide-react';
-import type { HomeTestimonial } from '@/app/(public)/_data/homepage';
+import { useState, useEffect } from "react";
+import { Star, ChevronLeft, ChevronRight, Quote } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { HomeTestimonial } from "@/app/(public)/_data/homepage";
 
 interface TestimonialCarouselProps {
   testimonials: HomeTestimonial[];
 }
 
-export default function TestimonialCarousel({ testimonials }: TestimonialCarouselProps) {
+export default function TestimonialCarousel({
+  testimonials,
+}: TestimonialCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const hasMultiple = testimonials.length > 1;
 
   useEffect(() => {
-    if (testimonials.length === 0) return;
-    if (isPaused) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      return;
-    }
-    intervalRef.current = setInterval(() => {
+    if (!hasMultiple || isPaused) return;
+    const timer = window.setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % testimonials.length);
-    }, 5000);
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [isPaused, testimonials.length]);
-
-  const goToSlide = (index: number) => {
-    setCurrentIndex(index);
-  };
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [hasMultiple, isPaused, testimonials.length]);
 
   if (testimonials.length === 0) return null;
 
+  const active = testimonials[currentIndex];
+
   return (
     <div
-      className="relative max-w-2xl mx-auto"
+      className="relative mx-auto max-w-3xl"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentIndex}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.4 }}
-          className="bg-white/5 backdrop-blur-sm rounded-xl p-6 md:p-8 border border-white/10"
-        >
-          <div className="flex gap-1 mb-4" aria-label="5 out of 5 stars">
-            {[...Array(5)].map((_, s) => (
-              <Star
-                key={s}
-                className="w-5 h-5 fill-brand-gold text-brand-gold"
-                aria-hidden="true"
-              />
-            ))}
-          </div>
-          <p className="text-white/90 text-base md:text-lg italic leading-relaxed">
-            “{testimonials[currentIndex].content}”
-          </p>
-          <div className="mt-6">
-            <p className="font-semibold text-white text-lg">
-              {testimonials[currentIndex].name}
-            </p>
-            <p className="text-sm text-white/60">{testimonials[currentIndex].role}</p>
-          </div>
-        </motion.div>
-      </AnimatePresence>
+      <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-7 backdrop-blur-sm sm:p-10">
+        <Quote
+          className="pointer-events-none absolute right-6 top-6 size-12 text-brand-gold/15"
+          aria-hidden="true"
+        />
 
-      {/* Dot Indicators */}
-      <div className="flex justify-center gap-2 mt-6">
-        {testimonials.map((_, index) => (
-          <button
-            key={index}
-            onClick={() => goToSlide(index)}
-            className={`h-2.5 rounded-full transition-all duration-300 ${
-              index === currentIndex
-                ? 'w-8 bg-brand-gold'
-                : 'w-2.5 bg-white/30 hover:bg-white/50'
-            }`}
-            aria-label={`Go to testimonial ${index + 1}`}
-          />
-        ))}
+        <div className="mb-5 flex gap-1" aria-label="5 out of 5 stars">
+          {Array.from({ length: 5 }).map((_, s) => (
+            <Star
+              key={s}
+              className="size-4 fill-brand-gold text-brand-gold"
+              aria-hidden="true"
+            />
+          ))}
+        </div>
+
+        <blockquote className="font-display text-xl italic leading-relaxed text-white/95 sm:text-2xl md:text-3xl">
+          &ldquo;{active.content}&rdquo;
+        </blockquote>
+
+        <div className="mt-7 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
+          <div>
+            <p className="text-base font-semibold text-white">{active.name}</p>
+            <p className="text-xs uppercase tracking-widest text-brand-gold">
+              {active.role}
+            </p>
+          </div>
+
+          {hasMultiple && (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="inverse"
+                size="icon"
+                className="size-9 rounded-full"
+                onClick={() =>
+                  setCurrentIndex(
+                    (prev) =>
+                      (prev - 1 + testimonials.length) % testimonials.length
+                  )
+                }
+                aria-label="Previous testimonial"
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="inverse"
+                size="icon"
+                className="size-9 rounded-full"
+                onClick={() =>
+                  setCurrentIndex((prev) => (prev + 1) % testimonials.length)
+                }
+                aria-label="Next testimonial"
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {hasMultiple && (
+        <div className="mt-5 flex justify-center gap-2">
+          {testimonials.map((_, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => setCurrentIndex(index)}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                index === currentIndex
+                  ? "w-8 bg-brand-gold"
+                  : "w-2 bg-white/30 hover:bg-white/55"
+              }`}
+              aria-label={`View testimonial ${index + 1}`}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

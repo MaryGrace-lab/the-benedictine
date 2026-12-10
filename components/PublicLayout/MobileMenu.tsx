@@ -1,146 +1,215 @@
 "use client";
 
 // ──────────────────────────────────────────────
-// Mobile Menu — Client Component
-// Slide-in navigation for mobile devices.
+// Public Mobile Menu — Radix Sheet Drawer
+// Accessible slide-over navigation for < lg viewports.
 // ──────────────────────────────────────────────
 
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  ChevronDown, GraduationCap, ShieldCheck, User,
-  Home, Info, BookOpen, UserPlus, Phone, HelpCircle,
-  Newspaper, ImageIcon, LockKeyhole,
+  GraduationCap,
+  ShieldCheck,
+  User,
+  Home,
+  Info,
+  BookOpen,
+  UserPlus,
+  Phone,
+  HelpCircle,
+  Newspaper,
+  ImageIcon,
+  MonitorPlay,
+  ArrowRight,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Separator } from "@/components/ui/separator";
+import { SCHOOL_INFO } from "@/lib/school-info";
 
 interface MobileMenuProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const navLinks = [
-  { href: "/", label: "Home", icon: Home },
+const primaryLinks = [
+  { href: "/", label: "Home", icon: Home, exact: true },
   { href: "/about", label: "About", icon: Info },
   { href: "/academics", label: "Academics", icon: BookOpen },
   { href: "/admission", label: "Admission", icon: UserPlus },
   { href: "/contact", label: "Contact", icon: Phone },
-  { href: "/FAQ", label: "FAQ", icon: HelpCircle },
-  { href: "/news", label: "News", icon: Newspaper },
+];
+
+const campusLinks = [
+  { href: "/news", label: "News & Events", icon: Newspaper },
   { href: "/gallery", label: "Gallery", icon: ImageIcon },
+  { href: "/e-learning", label: "E-Learning", icon: MonitorPlay },
+  { href: "/FAQ", label: "FAQ", icon: HelpCircle },
 ];
 
 const portalOptions = [
-  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-destructive" },
-  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-success" },
-  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap, color: "text-blue-600" },
+  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap },
+  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User },
+  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck },
 ];
 
 export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
   const pathname = usePathname();
-  const [isPortalDropdownOpen, setIsPortalDropdownOpen] = useState(false);
 
-  if (!isOpen) return null;
+  const isActive = (href: string, exact?: boolean) =>
+    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <div className="xl:hidden fixed inset-0 z-40 animate-in fade-in duration-200">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Menu Panel */}
-      <div className="absolute top-[72px] inset-x-4 max-h-[85vh] bg-card rounded-3xl shadow-2xl border border-border overflow-hidden flex flex-col animate-in slide-in-from-top-4 duration-300">
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* Navigation Grid */}
-          <div className="grid grid-cols-2 gap-2 mb-6">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={onClose}
-                className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border transition-all ${
-                  pathname === link.href
-                    ? "bg-primary/10 border-primary/30 text-primary shadow-sm"
-                    : "bg-muted/50 border-transparent text-muted-foreground active:bg-muted"
-                }`}
-              >
-                <link.icon
-                  className={`w-5 h-5 ${
-                    pathname === link.href ? "text-primary" : "text-muted-foreground"
-                  }`}
-                />
-                <span className="text-[11px] font-bold uppercase tracking-wider">
-                  {link.label}
-                </span>
-              </Link>
-            ))}
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col p-0">
+        <SheetHeader className="border-b border-border px-5 py-4 text-left">
+          <div className="flex items-center gap-3">
+            <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-border bg-card">
+              <Image
+                src="/logo.jpg"
+                alt=""
+                fill
+                sizes="36px"
+                className="object-cover"
+              />
+            </div>
+            <div className="min-w-0">
+              <SheetTitle className="font-display truncate text-lg font-bold text-foreground">
+                {SCHOOL_INFO.name}
+              </SheetTitle>
+              <SheetDescription className="text-[11px] uppercase tracking-widest">
+                {SCHOOL_INFO.motto}
+              </SheetDescription>
+            </div>
           </div>
+        </SheetHeader>
 
-          {/* Check Result – new CTA */}
-          <div className="mb-4">
-            <Button asChild size="lg" className="w-full rounded-2xl font-bold">
+        <nav
+          aria-label="Mobile navigation"
+          className="flex-1 space-y-5 overflow-y-auto px-5 py-5"
+        >
+          {/* Quick CTAs */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button asChild className="h-11 rounded-xl font-semibold">
               <Link href="/student-portal/login" onClick={onClose}>
                 Check Result
               </Link>
             </Button>
+            <Button asChild variant="outline" className="h-11 rounded-xl font-semibold">
+              <Link href="/admission/apply" onClick={onClose}>
+                Apply Now
+              </Link>
+            </Button>
           </div>
 
-          {/* Portal Dropdown */}
-          <div className="space-y-2">
-            <Button
-              variant="outline"
-              onClick={() => setIsPortalDropdownOpen(!isPortalDropdownOpen)}
-              aria-expanded={isPortalDropdownOpen}
-              className="h-auto w-full justify-between rounded-2xl bg-muted p-4"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-card flex items-center justify-center shadow-sm">
-                  <LockKeyhole className="w-5 h-5 text-primary" />
-                </div>
-                <span className="text-sm font-bold text-foreground/80">Login Portal</span>
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${
-                  isPortalDropdownOpen ? "rotate-180" : ""
-                }`}
-              />
-            </Button>
+          {/* Primary Navigation */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              Explore
+            </p>
+            <ul className="space-y-1">
+              {primaryLinks.map((link) => {
+                const active = isActive(link.href, link.exact);
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      onClick={onClose}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-primary/10 font-semibold text-primary"
+                          : "text-foreground/85 hover:bg-muted"
+                      )}
+                    >
+                      <link.icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          active ? "text-primary" : "text-muted-foreground"
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span>{link.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
 
-            {isPortalDropdownOpen && (
-              <div className="ml-4 space-y-2 animate-in slide-in-from-top-2 duration-200">
-                {portalOptions.map((option) => (
+          <Separator />
+
+          {/* Campus Life */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              Campus Life
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {campusLinks.map((link) => {
+                const active = isActive(link.href);
+                return (
                   <Link
-                    key={option.name}
+                    key={link.href}
+                    href={link.href}
+                    onClick={onClose}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors",
+                      active
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border bg-muted/40 text-foreground/85 hover:bg-muted"
+                    )}
+                  >
+                    <link.icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="truncate">{link.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Login Portals */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              Academic Portals
+            </p>
+            <ul className="space-y-1.5">
+              {portalOptions.map((option) => (
+                <li key={option.name}>
+                  <Link
                     href={option.href}
                     onClick={onClose}
-                    className="flex items-center justify-between p-3 bg-card rounded-xl border border-border active:bg-muted transition-all hover:border-primary/30"
+                    className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50"
                   >
-                    <div className="flex items-center gap-3">
-                      <option.icon className="w-4 h-4 text-primary" />
-                      <span className="text-sm font-medium text-muted-foreground">
-                        {option.name}
-                      </span>
-                    </div>
-                    <ChevronDown className="w-3 h-3 text-muted-foreground -rotate-90" />
+                    <span className="flex items-center gap-3">
+                      <option.icon className="size-4 text-primary" aria-hidden="true" />
+                      {option.name}
+                    </span>
+                    <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
                   </Link>
-                ))}
-              </div>
-            )}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </nav>
 
-        {/* Footer Tagline */}
-        <div className="p-4 bg-muted border-t border-border text-center">
-          <p className="text-[11px] text-muted-foreground font-medium italic">
-            Learning in Wisdom
+        <div className="border-t border-border bg-muted/50 px-5 py-3 text-center">
+          <p className="text-xs font-medium italic text-muted-foreground">
+            {SCHOOL_INFO.tagline} · {SCHOOL_INFO.motto}
           </p>
         </div>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

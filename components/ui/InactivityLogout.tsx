@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 
 const TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
 

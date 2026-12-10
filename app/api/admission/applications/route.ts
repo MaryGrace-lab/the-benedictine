@@ -91,38 +91,70 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    // Fetch sequentially to prevent connection pool exhaustion
-    const applications = await prisma.admissionApplication.findMany({
-      where,
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        registrationNumber: true,
-        surname: true,
-        firstName: true,
-        gender: true,
-        applyingClass: true,
-        status: true,
-        email: true,
-        phoneNumber: true,
-        submittedAt: true,
-        createdAt: true,
-      },
-    });
+    const [applications, total, statusGroups] = await Promise.all([
+      prisma.admissionApplication.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          registrationNumber: true,
+          surname: true,
+          firstName: true,
+          gender: true,
+          applyingClass: true,
+          status: true,
+          email: true,
+          phoneNumber: true,
+          submittedAt: true,
+          createdAt: true,
+        },
+      }),
+      prisma.admissionApplication.count({ where }),
+      prisma.admissionApplication.groupBy({
+        by: ["status"],
+        _count: { id: true },
+      }),
+    ]);
 
-    const total = await prisma.admissionApplication.count({ where });
+    let allTotal = 0;
+    let admitted = 0;
+    let pending = 0;
+    let rejected = 0;
+    for (const row of statusGroups) {
+      allTotal += row._count.id;
+      if (row.status === "ADMITTED" || row.status === "ACCEPTED") {
+        admitted += row._count.id;
+      } else if (row.status === "REJECTED") {
+        rejected += row._count.id;
+      } else if (
+        [
+          "SUBMITTED",
+          "UNDER_REVIEW",
+          "AWAITING_TEST",
+          "TEST_SCHEDULED",
+          "TEST_COMPLETED",
+          "INTERVIEW_SCHEDULED",
+        ].includes(row.status)
+      ) {
+        pending += row._count.id;
+      }
+    }
 
-    return NextResponse.json({
-      applications,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+    return NextResponse.json(
+      {
+        applications,
+        stats: { total: allTotal, admitted, pending, rejected },
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
       },
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Fetch error:", error);
     return NextResponse.json(

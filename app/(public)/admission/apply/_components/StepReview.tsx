@@ -137,7 +137,7 @@ export default function StepReview() {
               {formData.documents.medicalReport ? (
                 <Badge variant="success" className="gap-1">Medical Report <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="destructive" className="gap-1">Medical Report <X className="h-3 w-3" aria-label="missing" /></Badge>
+                <Badge variant="secondary" className="gap-1">Medical Report <Minus className="h-3 w-3" aria-label="not provided (optional)" /></Badge>
               )}
               {formData.documents.recommendationLetter ? (
                 <Badge variant="success" className="gap-1">Recommendation <Check className="h-3 w-3" aria-label="uploaded" /></Badge>

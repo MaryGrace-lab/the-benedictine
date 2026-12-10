@@ -10,7 +10,7 @@ import {
 } from "./_components";
 
 export const metadata: Metadata = {
-  title: "Admissions | The Benedictine Academy",
+  title: "Admissions",
   description:
     "Apply for admission to The Benedictine Academy. Pre-Nursery, Nursery, Primary, and Secondary school admissions for the 2026/2027 academic session.",
 };

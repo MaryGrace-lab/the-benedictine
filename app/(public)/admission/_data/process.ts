@@ -10,22 +10,22 @@ export const admissionSteps = [
     step: 2,
     title: "Upload Documents",
     description:
-      "Upload all required documents including birth certificate, passport photograph, and previous results.",
+      "Upload required documents including birth certificate, passport photograph, and previous academic results where applicable.",
     icon: "Upload",
   },
   {
     step: 3,
-    title: "Admission Decision",
+    title: "Entrance Examination",
     description:
-      "Receive your admission decision via email and the portal. Successful candidates get their admission letters.",
-    icon: "Award",
+      "Shortlisted candidates sit for an age-appropriate entrance assessment and family interview.",
+    icon: "Pencil",
   },
   {
     step: 4,
-    title: "Entrance Examination",
+    title: "Admission Decision",
     description:
-      "An entrance examination will be conducted for shortlisted candidates.",
-    icon: "Pencil",
+      "Receive your official admission decision via email and track status online. Successful candidates receive their admission letter.",
+    icon: "Award",
   },
 ];
 
@@ -34,8 +34,8 @@ export const timeline = [
   { event: "Open Day / School Tour", date: "January 17, 2026" },
   { event: "Application Deadline", date: "March 31, 2026" },
   { event: "Entrance Examination", date: "April 11, 2026" },
-  { event: "Interviews", date: "April 20-24, 2026" },
+  { event: "Interviews", date: "April 20–24, 2026" },
   { event: "Admission Decisions", date: "May 8, 2026" },
   { event: "Acceptance Deadline", date: "May 22, 2026" },
-  { event: "Resumption / Orientation", date: "September 7, 2026" },
+  { event: "Resumption / Orientation", date: "September 14, 2026" },
 ];
