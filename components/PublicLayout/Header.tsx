@@ -2,10 +2,12 @@
 
 // ──────────────────────────────────────────────
 // Public Header — Client Component
-// Editorial brand lockup, streamlined lg+ navigation,
-// Campus Life & Portal menus, theme toggle, and Check Result CTA.
+// Editorial brand lockup, streamlined lg+ navigation with
+// desktop hover-open & non-modal dropdowns (zero scrollbar jump),
+// theme toggle, and Check Result CTA.
 // ──────────────────────────────────────────────
 
+import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -58,6 +60,93 @@ const portalOptions = [
   { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck },
 ];
 
+/**
+ * Non-modal navbar dropdown that opens on desktop hover (mouse/pen) AND supports
+ * click/keyboard without locking body scroll or hiding the page scrollbar.
+ */
+function HoverNavDropdown({
+  label,
+  active = false,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const closeTimerRef = React.useRef<number | null>(null);
+  const closedByHoverRef = React.useRef(false);
+
+  const clearTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  React.useEffect(() => () => clearTimer(), []);
+
+  const handlePointerEnter = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    clearTimer();
+    closedByHoverRef.current = false;
+    setOpen(true);
+  };
+
+  const handlePointerLeave = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    clearTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      closedByHoverRef.current = true;
+      setOpen(false);
+    }, 120);
+  };
+
+  return (
+    <div
+      className="relative"
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+    >
+      <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            className={cn(
+              "group h-auto gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
+              active ? "bg-primary/10 text-primary" : "text-muted-foreground"
+            )}
+          >
+            {label}
+            <ChevronDown
+              className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          sideOffset={6}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+          onCloseAutoFocus={(e) => {
+            if (closedByHoverRef.current) {
+              e.preventDefault();
+              closedByHoverRef.current = false;
+            }
+          }}
+          className="w-52"
+        >
+          {children(() => {
+            clearTimer();
+            setOpen(false);
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export default function Header({
   isMobileMenuOpen,
   setIsMobileMenuOpen,
@@ -102,7 +191,10 @@ export default function Header({
         </Link>
 
         {/* Desktop Navigation — fits cleanly from lg (1024px) */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-0.5 lg:flex">
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-0.5 lg:flex"
+        >
           {primaryLinks.map((link) => {
             const active = isLinkActive(link.href, link.exact);
             return (
@@ -122,69 +214,49 @@ export default function Header({
             );
           })}
 
-          {/* Campus Life Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className={cn(
-                  "group h-auto gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
-                  isCampusLifeActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground"
-                )}
-              >
-                Campus Life
-                <ChevronDown
-                  className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                  aria-hidden="true"
-                />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {campusLifeLinks.map((item) => {
+          {/* Campus Life Hover/Click Dropdown */}
+          <HoverNavDropdown label="Campus Life" active={isCampusLifeActive}>
+            {(close) =>
+              campusLifeLinks.map((item) => {
                 const active = isLinkActive(item.href);
                 return (
                   <DropdownMenuItem key={item.href} asChild>
                     <Link
                       href={item.href}
+                      onClick={close}
                       aria-current={active ? "page" : undefined}
-                      className={cn(active && "bg-primary/10 font-semibold text-primary")}
+                      className={cn(
+                        active && "bg-primary/10 font-semibold text-primary"
+                      )}
                     >
-                      <item.icon className="size-4 text-primary" aria-hidden="true" />
+                      <item.icon
+                        className="size-4 text-primary"
+                        aria-hidden="true"
+                      />
                       {item.label}
                     </Link>
                   </DropdownMenuItem>
                 );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              })
+            }
+          </HoverNavDropdown>
 
-          {/* Login Portals Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="group h-auto gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
-              >
-                Portals
-                <ChevronDown
-                  className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                  aria-hidden="true"
-                />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {portalOptions.map((option) => (
+          {/* Login Portals Hover/Click Dropdown */}
+          <HoverNavDropdown label="Portals">
+            {(close) =>
+              portalOptions.map((option) => (
                 <DropdownMenuItem key={option.name} asChild>
-                  <Link href={option.href}>
-                    <option.icon className="size-4 text-primary" aria-hidden="true" />
+                  <Link href={option.href} onClick={close}>
+                    <option.icon
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
                     {option.name}
                   </Link>
                 </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              ))
+            }
+          </HoverNavDropdown>
         </nav>
 
         {/* Right Actions: Theme, CTA, Mobile Sheet Trigger */}
@@ -202,7 +274,11 @@ export default function Header({
             size="icon"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="size-11 lg:hidden"
-            aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={
+              isMobileMenuOpen
+                ? "Close navigation menu"
+                : "Open navigation menu"
+            }
             aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? (

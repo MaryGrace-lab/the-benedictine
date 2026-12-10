@@ -168,6 +168,7 @@
     @apply font-sans;
     accent-color: var(--primary);
     scroll-padding-top: 5.5rem;
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;
