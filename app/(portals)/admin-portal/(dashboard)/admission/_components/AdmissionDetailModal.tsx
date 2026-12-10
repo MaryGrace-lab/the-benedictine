@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { X, Loader2, CheckCircle, XCircle, Clock, FileText, ExternalLink } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Loader2, CheckCircle, XCircle, Clock, FileText, ExternalLink } from "lucide-react";
 
 const statusConfig: Record<string, { label: string; color: "default" | "secondary" | "success" | "warning" | "destructive" }> = {
   DRAFT: { label: "Draft", color: "secondary" },
@@ -90,11 +97,12 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-        <div className="rounded-xl bg-white p-8 dark:bg-gray-950">
-          <Loader2 className="h-8 w-8 animate-spin text-[#1B3A5C]" />
-        </div>
-      </div>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="flex w-auto items-center justify-center p-8" showCloseButton={false}>
+          <DialogTitle className="sr-only">Loading application</DialogTitle>
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -103,70 +111,62 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
   const status = statusConfig[data.status];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
-      <div className="flex min-h-screen items-start justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl dark:bg-gray-950 my-8"
-        >
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-200 p-6 dark:border-gray-800">
-            <div>
-              <h2 className="text-xl font-bold text-[#1B3A5C]">
+          <DialogHeader className="flex-row flex-wrap items-center justify-between gap-3 border-b border-border p-5 pr-12 text-left sm:p-6 sm:pr-14">
+            <div className="min-w-0">
+              <DialogTitle className="truncate text-xl font-bold text-foreground">
                 {data.surname} {data.firstName} {data.middleName || ""}
-              </h2>
-              <p className="font-mono text-sm text-gray-500">{data.registrationNumber}</p>
+              </DialogTitle>
+              <DialogDescription className="font-mono text-sm text-muted-foreground">
+                {data.registrationNumber}
+              </DialogDescription>
             </div>
-            <div className="flex items-center gap-3">
-              <Badge variant={status.color}>{status.label}</Badge>
-              <button onClick={onClose} className="rounded-lg p-1 hover:bg-gray-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+            <Badge variant={status?.color ?? "secondary"}>{status?.label ?? data.status}</Badge>
+          </DialogHeader>
 
           {/* Body */}
-          <div className="max-h-[60vh] overflow-y-auto p-6 space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
             {/* Personal */}
             <Card>
               <CardContent className="p-4 grid gap-2 sm:grid-cols-3 text-sm">
-                <div><span className="text-gray-500">Gender:</span> <span className="capitalize font-medium">{data.gender}</span></div>
-                <div><span className="text-gray-500">DOB:</span> <span className="font-medium">{data.dateOfBirth}</span></div>
-                <div><span className="text-gray-500">Nationality:</span> <span className="font-medium">{data.nationality}</span></div>
-                <div><span className="text-gray-500">State:</span> <span className="font-medium">{data.stateOfOrigin}</span></div>
-                <div><span className="text-gray-500">LGA:</span> <span className="font-medium">{data.lga}</span></div>
-                <div><span className="text-gray-500">Religion:</span> <span className="font-medium capitalize">{data.religion}</span></div>
+                <div><span className="text-muted-foreground">Gender:</span> <span className="capitalize font-medium">{data.gender}</span></div>
+                <div><span className="text-muted-foreground">DOB:</span> <span className="font-medium">{data.dateOfBirth}</span></div>
+                <div><span className="text-muted-foreground">Nationality:</span> <span className="font-medium">{data.nationality}</span></div>
+                <div><span className="text-muted-foreground">State:</span> <span className="font-medium">{data.stateOfOrigin}</span></div>
+                <div><span className="text-muted-foreground">LGA:</span> <span className="font-medium">{data.lga}</span></div>
+                <div><span className="text-muted-foreground">Religion:</span> <span className="font-medium capitalize">{data.religion}</span></div>
               </CardContent>
             </Card>
 
             {/* Parent */}
             <Card>
               <CardContent className="p-4 text-sm space-y-2">
-                <p><span className="text-gray-500">Father:</span> {data.fatherName}</p>
-                <p><span className="text-gray-500">Mother:</span> {data.motherName}</p>
-                <p><span className="text-gray-500">Email:</span> {data.email}</p>
-                <p><span className="text-gray-500">Phone:</span> {data.phoneNumber}</p>
-                <p><span className="text-gray-500">Address:</span> {data.residentialAddress}</p>
+                <p><span className="text-muted-foreground">Father:</span> {data.fatherName}</p>
+                <p><span className="text-muted-foreground">Mother:</span> {data.motherName}</p>
+                <p><span className="text-muted-foreground">Email:</span> {data.email}</p>
+                <p><span className="text-muted-foreground">Phone:</span> {data.phoneNumber}</p>
+                <p><span className="text-muted-foreground">Address:</span> {data.residentialAddress}</p>
               </CardContent>
             </Card>
 
             {/* Academic */}
             <Card>
               <CardContent className="p-4 grid gap-2 sm:grid-cols-2 text-sm">
-                <div><span className="text-gray-500">Class:</span> <span className="font-medium">{data.applyingClass}</span></div>
-                <div><span className="text-gray-500">Session:</span> <span className="font-medium">{data.session}</span></div>
-                <div><span className="text-gray-500">Prev School:</span> <span className="font-medium">{data.previousSchool || "—"}</span></div>
-                <div><span className="text-gray-500">Prev Class:</span> <span className="font-medium">{data.previousClass || "—"}</span></div>
+                <div><span className="text-muted-foreground">Class:</span> <span className="font-medium">{data.applyingClass}</span></div>
+                <div><span className="text-muted-foreground">Session:</span> <span className="font-medium">{data.session}</span></div>
+                <div><span className="text-muted-foreground">Prev School:</span> <span className="font-medium">{data.previousSchool || "—"}</span></div>
+                <div><span className="text-muted-foreground">Prev Class:</span> <span className="font-medium">{data.previousClass || "—"}</span></div>
               </CardContent>
             </Card>
 
             {/* Medical */}
             <Card>
               <CardContent className="p-4 text-sm space-y-1">
-                <p><span className="text-gray-500">Allergies:</span> {data.allergies || "None"}</p>
-                <p><span className="text-gray-500">Conditions:</span> {data.medicalConditions || "None"}</p>
-                <p><span className="text-gray-500">Special Needs:</span> {data.specialNeeds || "None"}</p>
+                <p><span className="text-muted-foreground">Allergies:</span> {data.allergies || "None"}</p>
+                <p><span className="text-muted-foreground">Conditions:</span> {data.medicalConditions || "None"}</p>
+                <p><span className="text-muted-foreground">Special Needs:</span> {data.specialNeeds || "None"}</p>
               </CardContent>
             </Card>
 
@@ -180,7 +180,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           href={`/api/admission/view-file?url=${encodeURIComponent(data.passportPhoto)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100 transition-all border border-green-200 hover:border-green-300 hover:shadow-sm cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success/10 text-success text-xs font-semibold hover:bg-success/10 transition-all border border-success/30 hover:border-success/30 hover:shadow-sm cursor-pointer"
           title="Click to view"
         >
           <FileText className="h-3 w-3" />
@@ -193,7 +193,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           href={`/api/admission/view-file?url=${encodeURIComponent(data.birthCertificate)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100 transition-all border border-green-200 hover:border-green-300 hover:shadow-sm cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success/10 text-success text-xs font-semibold hover:bg-success/10 transition-all border border-success/30 hover:border-success/30 hover:shadow-sm cursor-pointer"
           title="Click to view"
         >
           <FileText className="h-3 w-3" />
@@ -206,7 +206,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           href={`/api/admission/view-file?url=${encodeURIComponent(data.previousResult)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100 transition-all border border-green-200 hover:border-green-300 hover:shadow-sm cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success/10 text-success text-xs font-semibold hover:bg-success/10 transition-all border border-success/30 hover:border-success/30 hover:shadow-sm cursor-pointer"
           title="Click to view"
         >
           <FileText className="h-3 w-3" />
@@ -219,7 +219,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           href={`/api/admission/view-file?url=${encodeURIComponent(data.medicalReport)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100 transition-all border border-green-200 hover:border-green-300 hover:shadow-sm cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success/10 text-success text-xs font-semibold hover:bg-success/10 transition-all border border-success/30 hover:border-success/30 hover:shadow-sm cursor-pointer"
           title="Click to view"
         >
           <FileText className="h-3 w-3" />
@@ -232,7 +232,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           href={`/api/admission/view-file?url=${encodeURIComponent(data.recommendationLetter)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100 transition-all border border-green-200 hover:border-green-300 hover:shadow-sm cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success/10 text-success text-xs font-semibold hover:bg-success/10 transition-all border border-success/30 hover:border-success/30 hover:shadow-sm cursor-pointer"
           title="Click to view"
         >
           <FileText className="h-3 w-3" />
@@ -241,7 +241,7 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
         </a>
       )}
       {!data.passportPhoto && !data.birthCertificate && !data.previousResult && !data.medicalReport && !data.recommendationLetter && (
-        <span className="text-xs text-gray-400">No documents uploaded</span>
+        <span className="text-xs text-muted-foreground">No documents uploaded</span>
       )}
     </div>
   </CardContent>
@@ -249,27 +249,26 @@ export default function AdmissionDetailModal({ applicationId, onClose, onStatusC
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-between border-t border-gray-200 p-6 dark:border-gray-800">
+          <DialogFooter className="flex-row items-center justify-between gap-2 border-t border-border p-5 sm:justify-between sm:p-6">
             <Button
               variant="outline"
-              className="border-red-300 text-red-600 hover:bg-red-50"
+              className="border-destructive/30 text-destructive hover:bg-destructive/10"
               onClick={() => onStatusChange(data.id, "REJECTED")}
             >
-              <XCircle className="mr-2 h-4 w-4" />
+              <XCircle className="h-4 w-4" />
               Reject
             </Button>
             <div className="flex gap-2">
               <Button
-                className="bg-green-600 hover:bg-green-700"
+                className="bg-success text-success-foreground hover:bg-success/90"
                 onClick={() => onStatusChange(data.id, "ADMITTED")}
               >
-                <CheckCircle className="mr-2 h-4 w-4" />
+                <CheckCircle className="h-4 w-4" />
                 Admit
               </Button>
             </div>
-          </div>
-        </motion.div>
-      </div>
-    </div>
+          </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

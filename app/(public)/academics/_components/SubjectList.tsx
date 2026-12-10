@@ -8,7 +8,7 @@ interface SubjectListProps {
 export default function SubjectList({ subjects }: SubjectListProps) {
   if (!subjects || subjects.length === 0) {
     return (
-      <p className="text-sm text-stone-400 italic mb-12">
+      <p className="text-sm text-muted-foreground italic mb-12">
         No subjects listed for this section.
       </p>
     );
@@ -19,13 +19,13 @@ export default function SubjectList({ subjects }: SubjectListProps) {
       {subjects.map((subject) => (
         <div
           key={subject}
-          className="flex items-center gap-3 text-stone-700 group"
+          className="flex items-center gap-3 text-foreground/80 group"
         >
           <CheckCircle2
-            className="w-5 h-5 text-amber-600/40 group-hover:text-amber-600 transition-colors flex-shrink-0"
+            className="w-5 h-5 text-primary group-hover:text-primary transition-colors flex-shrink-0"
             aria-hidden="true"
           />
-          <span className="text-sm font-medium border-b border-transparent group-hover:border-amber-200 transition-all leading-tight">
+          <span className="text-sm font-medium border-b border-transparent group-hover:border-primary/30 transition-all leading-tight">
             {subject}
           </span>
         </div>

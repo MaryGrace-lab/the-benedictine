@@ -5,6 +5,11 @@ import {
   resolveStaffActor,
   getTeacherAllowedSubjectIds,
 } from "@/lib/teacher-auth";
+import {
+  preferCatalogueSubjects,
+  selectSubjectsForClass,
+  subjectWhereForClass,
+} from "@/lib/subjects";
 
 export async function GET(req: Request) {
   try {
@@ -22,21 +27,24 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const where: Record<string, unknown> = {};
-    if (level) {
-      where.level = level;
-    } else if (className) {
-      where.level = className.toUpperCase().startsWith("SSS") ? "SSS" : "JSS";
+    let where: Record<string, unknown> = {};
+    if (className) {
+      // Class-aware lookup: SSS 1 and SSS 2/3 streams have separate catalogues
+      where = subjectWhereForClass(className, stream);
+    } else {
+      if (level) where.level = level;
+      if (stream && where.level === "SSS") {
+        where.OR = [{ stream }, { stream: "ALL" }];
+      }
     }
 
-    if (stream && where.level === "SSS") {
-      where.OR = [{ stream }, { stream: "ALL" }];
-    }
-
-    let subjects = await prisma.subject.findMany({
+    const rawSubjects = await prisma.subject.findMany({
       where,
       orderBy: [{ level: "asc" }, { name: "asc" }],
     });
+    let subjects = className
+      ? selectSubjectsForClass(rawSubjects, className)
+      : preferCatalogueSubjects(rawSubjects);
 
     // If caller is a teacher and a class is specified, scope to their allowed subjects
     if (actor.kind === "TEACHER" && className) {

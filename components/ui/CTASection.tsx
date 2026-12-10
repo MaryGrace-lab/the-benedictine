@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 export default function CTASection() {
   return (
     <section className="py-16">
-      <div className="container mx-auto px-4">
-        <div className="relative overflow-hidden rounded-2xl shadow-xl p-8 md:p-12 text-center bg-gradient-to-br from-[#1B3A5C] via-[#eab308]/30 to-[#1B3A5C] animate-gradient border border-white/10">
+      <div className="content-container">
+        <div className="relative overflow-hidden rounded-2xl shadow-xl p-8 md:p-12 text-center bg-gradient-to-br from-hero via-brand-gold/30 to-hero animate-gradient border border-white/10">
           <div className="absolute inset-0 bg-black/20" aria-hidden="true" />
 
           <div className="relative z-10">
@@ -20,24 +20,24 @@ export default function CTASection() {
               the new academic year are now open.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Link href="/admission">
-                <Button
+              <Button asChild
                   variant="default"
                   size="lg"
-                  className="bg-[#eab308] hover:bg-[#ca8a04] text-black font-bold shadow-lg shadow-[#eab308]/30"
+                  className="bg-brand-gold hover:bg-brand-gold/90 text-brand-gold-foreground font-bold shadow-lg shadow-brand-gold/30"
                 >
+                <Link href="/admission">
                   Start Application
-                </Button>
-              </Link>
-              <Link href="/contact">
-                <Button
-                  variant="outline"
+                </Link>
+              </Button>
+              <Button asChild
+                  variant="inverse"
                   size="lg"
-                  className="border-white/30 text-white hover:bg-white/10 hover:text-white"
+                 
                 >
+                <Link href="/contact">
                   Contact Us
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </div>

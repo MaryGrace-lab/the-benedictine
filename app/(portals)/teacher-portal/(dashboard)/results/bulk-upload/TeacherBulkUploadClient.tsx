@@ -149,8 +149,8 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
     const level = firstStudent.class?.startsWith("SSS") ? "SSS" : "JSS";
     const stream = firstStudent.studentType || "";
     const url = stream
-      ? `/api/subjects?level=${level}&stream=${stream}`
-      : `/api/subjects?level=${level}`;
+      ? `/api/subjects?level=${level}&stream=${stream}&class=${encodeURIComponent(firstStudent.class ?? "")}`
+      : `/api/subjects?level=${level}&class=${encodeURIComponent(firstStudent.class ?? "")}`;
 
     fetch(url)
       .then((res) => res.json())
@@ -306,8 +306,8 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
   // ── Loading ──
   if (loadingSubjects) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2]">
-        <p className="text-[#8B5E3C] animate-pulse">Loading form data...</p>
+      <div className="min-h-screen flex items-center justify-center bg-muted">
+        <p className="text-primary animate-pulse">Loading form data...</p>
       </div>
     );
   }
@@ -315,24 +315,24 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
   // ── Success Screen ──
   if (showSuccess && result) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-muted flex items-center justify-center p-4">
         <Toaster position="top-center" />
-        <div className="max-w-lg w-full bg-white rounded-2xl shadow-lg p-8 text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="max-w-lg w-full bg-card rounded-2xl shadow-lg p-8 text-center">
+          <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-[#3D1902] mb-2">Bulk Upload Complete!</h1>
-          <div className="bg-[#FAF7F2] rounded-xl p-4 mb-6 text-sm space-y-2">
+          <h1 className="text-2xl font-bold text-foreground mb-2">Bulk Upload Complete!</h1>
+          <div className="bg-muted rounded-xl p-4 mb-6 text-sm space-y-2">
             <div className="flex justify-between">
-              <span className="text-[#8B5E3C]">Processed:</span>
-              <span className="font-semibold text-green-700">{result.processed} students</span>
+              <span className="text-primary">Processed:</span>
+              <span className="font-semibold text-success">{result.processed} students</span>
             </div>
             {result.failed > 0 && (
               <div className="flex justify-between">
-                <span className="text-[#8B5E3C]">Failed:</span>
-                <span className="font-semibold text-red-600">{result.failed} students</span>
+                <span className="text-primary">Failed:</span>
+                <span className="font-semibold text-destructive">{result.failed} students</span>
               </div>
             )}
           </div>
@@ -343,13 +343,13 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
                 setResult(null);
                 resetForm();
               }}
-              className="w-full py-3 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] transition-all"
+              className="w-full py-3 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 transition-all"
             >
               Upload Another Class
             </button>
             <button
               onClick={() => router.push("/teacher-portal/dashboard")}
-              className="w-full py-3 bg-[#FAF7F2] text-[#3D1902] rounded-xl font-semibold hover:bg-[#8B5E3C]/10 transition-all"
+              className="w-full py-3 bg-muted text-foreground rounded-xl font-semibold hover:bg-primary/10 transition-all"
             >
               ← Back to Dashboard
             </button>
@@ -362,9 +362,9 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
   // ── No students ──
   if (students.length === 0) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-8">
-        <div className="max-w-2xl mx-auto bg-white p-10 rounded-2xl border text-center">
-          <p className="text-[#8B5E3C]">No students in your class.</p>
+      <div className="min-h-screen bg-muted p-4 md:p-8">
+        <div className="max-w-2xl mx-auto bg-card p-10 rounded-2xl border text-center">
+          <p className="text-primary">No students in your class.</p>
         </div>
       </div>
     );
@@ -372,24 +372,24 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
 
   // ── Main Form ──
   return (
-    <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-8">
+    <div className="min-h-screen bg-muted p-4 md:p-8">
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[#3D1902]">Bulk Upload Results</h1>
-            <p className="text-xs text-[#8B5E3C]/60 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">Bulk Upload Results</h1>
+            <p className="text-xs text-primary/60 mt-1">
               Class: {className} • {students.length} student{students.length !== 1 ? "s" : ""}
             </p>
           </div>
         </div>
 
         {/* Session */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-          <h2 className="text-md font-semibold text-[#3D1902] mb-4">Academic Term</h2>
+        <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+          <h2 className="text-md font-semibold text-foreground mb-4">Academic Term</h2>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="bulk-session" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="bulk-session" className="block text-xs font-medium text-primary mb-1">
                 Session *
               </label>
               <select
@@ -411,21 +411,21 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
         </div>
 
         {/* Score Grid */}
-        <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm overflow-hidden mb-6">
+        <div className="bg-card rounded-2xl border border-primary/10 shadow-sm overflow-hidden mb-6">
           <div className="p-6 border-b">
-            <h2 className="text-md font-semibold text-[#3D1902]">Subject Scores</h2>
+            <h2 className="text-md font-semibold text-foreground">Subject Scores</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label="Bulk Upload Scores">
               <thead>
-                <tr className="bg-[#FAF7F2] text-xs font-semibold text-[#8B5E3C] border-b">
-                  <th className="p-3 text-left sticky left-0 bg-[#FAF7F2] z-10 min-w-[160px]">
+                <tr className="bg-muted text-xs font-semibold text-primary border-b">
+                  <th className="p-3 text-left sticky left-0 bg-muted z-10 min-w-[160px]">
                     Student
                   </th>
                   {subjects.map((subject) => (
                     <th key={subject.id} className="p-2 text-center min-w-[130px]">
                       <div className="text-[10px] leading-tight">{subject.name}</div>
-                      <div className="flex gap-1 mt-1 justify-center text-[9px] font-normal text-[#8B5E3C]/50">
+                      <div className="flex gap-1 mt-1 justify-center text-[9px] font-normal text-primary/50">
                         <span className="w-8">1st</span>
                         <span className="w-8">2nd</span>
                         <span className="w-8">Ex</span>
@@ -436,10 +436,10 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               </thead>
               <tbody className="divide-y">
                 {students.map((student) => (
-                  <tr key={student.studentId} className="hover:bg-[#FAF7F2]/50 group">
-                    <td className="p-3 font-medium text-[#3D1902] sticky left-0 bg-white group-hover:bg-[#FAF7F2] z-10">
+                  <tr key={student.studentId} className="hover:bg-muted/50 group">
+                    <td className="p-3 font-medium text-foreground sticky left-0 bg-background group-hover:bg-muted z-10">
                       {student.lastName} {student.firstName}
-                      <div className="text-[10px] text-[#8B5E3C]/60">{student.studentId}</div>
+                      <div className="text-[10px] text-primary/60">{student.studentId}</div>
                     </td>
                     {subjects.map((subject) => (
                       <td key={subject.id} className="p-2">
@@ -491,15 +491,15 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
         </div>
 
         {/* Social Behaviour */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-          <h2 className="text-md font-semibold text-[#3D1902] mb-4">Social Behaviour</h2>
-          <p className="text-xs text-[#8B5E3C]/60 mb-4">
+        <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+          <h2 className="text-md font-semibold text-foreground mb-4">Social Behaviour</h2>
+          <p className="text-xs text-primary/60 mb-4">
             Applied to ALL students in this class.
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {BEHAVIOUR_TRAITS.map((trait) => (
               <div key={trait.key}>
-                <label htmlFor={`tbulk-${trait.key}`} className="block text-xs font-medium text-[#8B5E3C] mb-1">
+                <label htmlFor={`tbulk-${trait.key}`} className="block text-xs font-medium text-primary mb-1">
                   {trait.label}
                 </label>
                 <select
@@ -526,15 +526,15 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
         </div>
 
         {/* Attendance */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-          <h2 className="text-md font-semibold text-[#3D1902] mb-4">Attendance</h2>
-          <p className="text-xs text-[#8B5E3C]/60 mb-4">
+        <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+          <h2 className="text-md font-semibold text-foreground mb-4">Attendance</h2>
+          <p className="text-xs text-primary/60 mb-4">
             Applied to ALL students in this class.
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {ATTENDANCE_FIELDS.map((item) => (
               <div key={item.key}>
-                <label htmlFor={`tbulk-${item.key}`} className="block text-xs font-medium text-[#8B5E3C] mb-1">
+                <label htmlFor={`tbulk-${item.key}`} className="block text-xs font-medium text-primary mb-1">
                   {item.label}
                 </label>
                 <input
@@ -549,7 +549,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               </div>
             ))}
             <div>
-              <label htmlFor="tbulk-attendance-remark" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-attendance-remark" className="block text-xs font-medium text-primary mb-1">
                 Remark
               </label>
               <input
@@ -566,14 +566,14 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
         </div>
 
         {/* Summary & Comments */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-          <h2 className="text-md font-semibold text-[#3D1902] mb-4">Summary & Comments</h2>
-          <p className="text-xs text-[#8B5E3C]/60 mb-4">
+        <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+          <h2 className="text-md font-semibold text-foreground mb-4">Summary & Comments</h2>
+          <p className="text-xs text-primary/60 mb-4">
             Applied to ALL students in this class.
           </p>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="tbulk-noInClass" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-noInClass" className="block text-xs font-medium text-primary mb-1">
                 Number in Class
               </label>
               <input
@@ -591,7 +591,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-evaluation" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-evaluation" className="block text-xs font-medium text-primary mb-1">
                 Evaluation
               </label>
               <select
@@ -610,7 +610,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               </select>
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="tbulk-classTeacherComment" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-classTeacherComment" className="block text-xs font-medium text-primary mb-1">
                 Class Teacher&apos;s Comment
               </label>
               <textarea
@@ -624,7 +624,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-nextTermFees" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-nextTermFees" className="block text-xs font-medium text-primary mb-1">
                 Next Term Fees
               </label>
               <input
@@ -638,7 +638,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-outstandingFees" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-outstandingFees" className="block text-xs font-medium text-primary mb-1">
                 Outstanding Fees
               </label>
               <input
@@ -652,7 +652,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-nextTermBegins" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-nextTermBegins" className="block text-xs font-medium text-primary mb-1">
                 Next Term Begins
               </label>
               <input
@@ -666,7 +666,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-books" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-books" className="block text-xs font-medium text-primary mb-1">
                 Books
               </label>
               <input
@@ -680,7 +680,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="tbulk-headTeacherComment" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-headTeacherComment" className="block text-xs font-medium text-primary mb-1">
                 Head Teacher&apos;s Comment
               </label>
               <textarea
@@ -694,7 +694,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               />
             </div>
             <div>
-              <label htmlFor="tbulk-parentName" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+              <label htmlFor="tbulk-parentName" className="block text-xs font-medium text-primary mb-1">
                 Parent/Guardian Name
               </label>
               <input
@@ -714,7 +714,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
         <button
           onClick={handleSubmit}
           disabled={submitting || !selectedSession}
-          className="w-full py-3.5 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] disabled:opacity-50 transition-all"
+          className="w-full py-3.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
         >
           {submitting
             ? "Uploading..."

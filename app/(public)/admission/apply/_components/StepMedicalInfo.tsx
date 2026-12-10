@@ -17,14 +17,14 @@ export default function StepMedicalInfo({ errors = {} }: Props) {
   } = useApplicationForm();
 
   const textareaClass = (field: string) =>
-    `mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1B3A5C] focus:outline-none focus:ring-1 focus:ring-[#1B3A5C] dark:border-gray-700 dark:bg-gray-800 ${
-      errors[field] ? "border-red-500 focus:border-red-500 focus:ring-red-200" : ""
+    `mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring ${
+      errors[field] ? "border-destructive focus:border-destructive focus:ring-destructive/30" : ""
     }`;
 
   return (
     <div>
-      <h2 className="mb-6 text-xl font-bold text-[#1B3A5C]">Medical Information</h2>
-      <p className="mb-6 text-sm text-gray-500">
+      <h2 className="mb-6 text-xl font-bold text-foreground">Medical Information</h2>
+      <p className="mb-6 text-sm text-muted-foreground">
         This information helps us provide proper care for your child. All
         information is kept confidential.
       </p>

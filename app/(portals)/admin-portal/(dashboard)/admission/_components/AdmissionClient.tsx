@@ -4,6 +4,18 @@ import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { AdmissionStats, AdmissionFilters, AdmissionsTable, AdmissionDetailModal } from "./index";
 import { Loader2, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import toast from "react-hot-toast";
 
 export function AdmissionClient() {
@@ -38,7 +50,6 @@ export function AdmissionClient() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Delete ${selectedIds.length} selected application(s)?`)) return;
 
     try {
       const res = await fetch("/api/admission/delete", {
@@ -113,8 +124,8 @@ export function AdmissionClient() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#3D1902]">Admission Management</h1>
-          <p className="text-sm text-[#8B5E3C]/60 mt-0.5">
+          <h1 className="text-2xl font-bold text-foreground">Admission Management</h1>
+          <p className="text-sm text-primary/60 mt-0.5">
             Review and manage student applications.
           </p>
         </div>
@@ -137,17 +148,37 @@ export function AdmissionClient() {
 
       {/* Bulk Delete Bar */}
       {selectedIds.length > 0 && (
-        <div className="mt-4 flex items-center justify-between bg-red-50 border border-red-200 p-3 rounded-xl">
-          <span className="text-sm text-red-700 font-medium">
+        <div className="mt-4 flex items-center justify-between bg-destructive/10 border border-destructive/30 p-3 rounded-xl">
+          <span className="text-sm text-destructive font-medium">
             {selectedIds.length} application(s) selected
           </span>
-          <button
-            onClick={handleBulkDelete}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-all"
-          >
-            <Trash2 size={16} />
-            Delete Selected
-          </button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm">
+                <Trash2 />
+                Delete Selected
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  Delete {selectedIds.length} application{selectedIds.length === 1 ? "" : "s"}?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  The selected applications will be permanently deleted. This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleBulkDelete}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
 
@@ -155,7 +186,7 @@ export function AdmissionClient() {
       <div className="mt-4">
         {loading ? (
           <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-[#8B5E3C]" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : (
           <AdmissionsTable
@@ -170,21 +201,20 @@ export function AdmissionClient() {
 
       {/* Pagination */}
       {pagination.totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-2">
+        <nav aria-label="Applications pagination" className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((p) => (
-            <button
+            <Button
               key={p}
+              size="sm"
+              variant={p === page ? "default" : "outline"}
+              aria-current={p === page ? "page" : undefined}
               onClick={() => setPage(p)}
-              className={`rounded-xl px-3.5 py-1.5 text-sm font-bold transition-all ${
-                p === page
-                  ? "bg-[#8B5E3C] text-white shadow-md shadow-[#8B5E3C]/20"
-                  : "bg-[#FAF7F2] text-[#8B5E3C] hover:bg-[#8B5E3C]/10"
-              }`}
+              className="min-w-9"
             >
               {p}
-            </button>
+            </Button>
           ))}
-        </div>
+        </nav>
       )}
 
       {/* Detail Modal */}

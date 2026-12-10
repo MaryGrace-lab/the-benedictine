@@ -3,6 +3,7 @@
 // Never trusts stale JWT assignedClass claims — always loads live DB assignments.
 
 import { prisma } from "@/lib/prisma";
+import { isSss1Class, SSS1_STREAM } from "@/lib/subjects";
 import { getAdminFromSession, getTeacherFromSession } from "@/lib/jwt";
 
 export interface TeacherScope {
@@ -184,11 +185,15 @@ export function isSubjectValidForStudent(
 
   if (!isSSS) return true;
 
+  // SSS 1 has its own catalogue (stream "SSS1"); legacy SSS rows stay valid for history
+  if (isSss1Class(studentClass)) return true;
+  // SSS 1 catalogue subjects are never valid for SSS 2 / SSS 3
+  if (subject.stream === SSS1_STREAM) return false;
+
   // For SSS 2 / SSS 3 with a declared stream, allow ALL + matching stream
   if (studentType) {
     return subject.stream === "ALL" || subject.stream === studentType;
   }
 
-  // For SSS 1 (before stream selection), all SSS subjects are permitted
   return true;
 }

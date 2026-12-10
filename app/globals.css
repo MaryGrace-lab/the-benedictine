@@ -33,6 +33,9 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-brand-gold: var(--brand-gold);
+  --color-brand-gold-foreground: var(--brand-gold-foreground);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -76,6 +79,10 @@
   --accent: oklch(0.935 0.025 78);
   --accent-foreground: oklch(0.245 0.068 42);
   --brand-gold: oklch(0.765 0.128 86);
+  --brand-gold-foreground: oklch(0.245 0.068 42);
+  /* Deep espresso band used behind public-page heroes (#270F01) */
+  --hero: oklch(0.2 0.05 45);
+  --hero-foreground: oklch(0.978 0.008 75);
   --destructive: oklch(0.555 0.215 26);
   --destructive-foreground: oklch(0.985 0.006 75);
   --success: oklch(0.535 0.145 152);
@@ -122,6 +129,9 @@
   --accent: oklch(0.285 0.032 55);
   --accent-foreground: oklch(0.955 0.012 75);
   --brand-gold: oklch(0.79 0.13 86);
+  --brand-gold-foreground: oklch(0.165 0.018 42);
+  --hero: oklch(0.13 0.025 42);
+  --hero-foreground: oklch(0.955 0.012 75);
   --destructive: oklch(0.64 0.2 24);
   --destructive-foreground: oklch(0.97 0.01 75);
   --success: oklch(0.66 0.15 152);
@@ -156,6 +166,24 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Layout standard — one content container for public pages and portals.
+   max-width 80rem (Tailwind max-w-7xl, 1280px) with responsive gutters:
+   16px (<640px) · 24px (≥640px) · 32px (≥1024px).
+   ────────────────────────────────────────────────────────────── */
+@utility content-container {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 2rem;
   }
 }
 

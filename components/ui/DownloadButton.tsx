@@ -77,7 +77,7 @@ export default function DownloadButton({ fileName = "Report_Card" }: Props) {
       type="button"
       onClick={handleDownload}
       disabled={loading}
-      className="inline-flex items-center gap-2 px-4 py-2 bg-[#8B5E3C] text-white rounded-lg text-sm font-semibold hover:bg-[#6B3F2C] disabled:opacity-50 transition-all"
+      className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
     >
       {loading ? (
         <>

@@ -58,9 +58,9 @@ export default function StudentProfileClient({
   };
 
   const getStatusColor = (avg: number | null): string => {
-    if (avg === null) return "text-slate-400";
-    if (avg >= 70) return "text-emerald-600";
-    if (avg >= 50) return "text-amber-600";
+    if (avg === null) return "text-muted-foreground";
+    if (avg >= 70) return "text-success";
+    if (avg >= 50) return "text-warning-foreground dark:text-warning";
     return "text-rose-600";
   };
 
@@ -71,39 +71,39 @@ export default function StudentProfileClient({
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-[#8B5E3C]/60">
-        <Link href="/admin-portal/dashboard" className="hover:text-[#8B5E3C] transition-colors">
+      <div className="flex items-center gap-2 text-sm text-primary/60">
+        <Link href="/admin-portal/dashboard" className="hover:text-primary transition-colors">
           Dashboard
         </Link>
         <span>/</span>
-        <Link href="/admin-portal/students" className="hover:text-[#8B5E3C] transition-colors">
+        <Link href="/admin-portal/students" className="hover:text-primary transition-colors">
           Students
         </Link>
         <span>/</span>
-        <span className="text-[#3D1902] font-medium truncate">
+        <span className="text-foreground font-medium truncate">
           {student.firstName} {student.lastName}
         </span>
       </div>
 
       {/* Profile Header */}
-      <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-5 sm:p-6">
+      <div className="bg-card rounded-2xl border border-primary/10 shadow-sm p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
           {/* Avatar */}
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#8B5E3C]/20 to-[#8B5E3C]/10 flex items-center justify-center text-2xl sm:text-3xl font-black text-[#8B5E3C] flex-shrink-0">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center text-2xl sm:text-3xl font-black text-primary flex-shrink-0">
             {student.firstName[0]}{student.lastName[0]}
           </div>
 
           {/* Info */}
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#3D1902] truncate">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
               {student.firstName} {student.lastName}
             </h1>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-sm text-[#8B5E3C]/70">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-sm text-primary/70">
               <span className="flex items-center gap-1">
                 <BookOpen size={14} className="flex-shrink-0" /> 
                 {student.class}
                 {student.studentType && (
-                  <span className="text-xs bg-[#8B5E3C]/10 px-2 py-0.5 rounded-full">
+                  <span className="text-xs bg-primary/10 px-2 py-0.5 rounded-full">
                     {student.studentType}
                   </span>
                 )}
@@ -126,14 +126,14 @@ export default function StudentProfileClient({
 
         {/* Guardian Info */}
         {(student.guardianName || student.guardianPhone) && (
-          <div className="mt-4 pt-4 border-t border-[#8B5E3C]/5 flex flex-wrap gap-4 text-sm">
+          <div className="mt-4 pt-4 border-t border-primary/5 flex flex-wrap gap-4 text-sm">
             {student.guardianName && (
-              <span className="flex items-center gap-1 text-[#8B5E3C]/70">
+              <span className="flex items-center gap-1 text-primary/70">
                 <Mail size={14} /> {student.guardianName}
               </span>
             )}
             {student.guardianPhone && (
-              <span className="flex items-center gap-1 text-[#8B5E3C]/70">
+              <span className="flex items-center gap-1 text-primary/70">
                 <Phone size={14} /> {student.guardianPhone}
               </span>
             )}
@@ -143,44 +143,44 @@ export default function StudentProfileClient({
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-2xl p-4 border border-[#8B5E3C]/10 text-center hover:shadow-md transition-shadow">
-          <Calendar size={20} className="mx-auto mb-2 text-[#8B5E3C]" />
-          <p className="text-xl sm:text-2xl font-black text-[#8B5E3C]">{totalSessions}</p>
-          <p className="text-xs text-[#8B5E3C]/50 mt-1">Terms Completed</p>
+        <div className="bg-card rounded-2xl p-4 border border-primary/10 text-center hover:shadow-md transition-shadow">
+          <Calendar size={20} className="mx-auto mb-2 text-primary" />
+          <p className="text-xl sm:text-2xl font-black text-primary">{totalSessions}</p>
+          <p className="text-xs text-primary/50 mt-1">Terms Completed</p>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#8B5E3C]/10 text-center hover:shadow-md transition-shadow">
-          <TrendingUp size={20} className="mx-auto mb-2 text-emerald-600" />
-          <p className="text-xl sm:text-2xl font-black text-emerald-600">
+        <div className="bg-card rounded-2xl p-4 border border-primary/10 text-center hover:shadow-md transition-shadow">
+          <TrendingUp size={20} className="mx-auto mb-2 text-success" />
+          <p className="text-xl sm:text-2xl font-black text-success">
             {latestPerformance !== null ? `${latestPerformance}%` : "—"}
           </p>
-          <p className="text-xs text-[#8B5E3C]/50 mt-1">Latest Average</p>
+          <p className="text-xs text-primary/50 mt-1">Latest Average</p>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#8B5E3C]/10 text-center hover:shadow-md transition-shadow">
-          <Award size={20} className="mx-auto mb-2 text-amber-600" />
-          <p className="text-xl sm:text-2xl font-black text-amber-600">
+        <div className="bg-card rounded-2xl p-4 border border-primary/10 text-center hover:shadow-md transition-shadow">
+          <Award size={20} className="mx-auto mb-2 text-warning-foreground dark:text-warning" />
+          <p className="text-xl sm:text-2xl font-black text-warning-foreground dark:text-warning">
             {bestPerformance > 0 ? `${bestPerformance}%` : "—"}
           </p>
-          <p className="text-xs text-[#8B5E3C]/50 mt-1">Best Performance</p>
+          <p className="text-xs text-primary/50 mt-1">Best Performance</p>
         </div>
-        <div className="bg-white rounded-2xl p-4 border border-[#8B5E3C]/10 text-center hover:shadow-md transition-shadow">
+        <div className="bg-card rounded-2xl p-4 border border-primary/10 text-center hover:shadow-md transition-shadow">
           <BookOpen size={20} className="mx-auto mb-2 text-blue-600" />
           <p className={`text-xl sm:text-2xl font-black ${getStatusColor(latestPerformance)}`}>
             {getStatusLabel(latestPerformance)}
           </p>
-          <p className="text-xs text-[#8B5E3C]/50 mt-1">Current Status</p>
+          <p className="text-xs text-primary/50 mt-1">Current Status</p>
         </div>
       </div>
 
       {/* Result History */}
-      <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-5 sm:p-6">
-        <h2 className="text-lg font-bold text-[#3D1902] mb-4 flex items-center gap-2">
+      <div className="bg-card rounded-2xl border border-primary/10 shadow-sm p-5 sm:p-6">
+        <h2 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
           <TrendingUp size={20} /> Result History
         </h2>
 
         {history.length === 0 ? (
           <div className="py-12 text-center">
-            <Award size={48} className="mx-auto text-[#8B5E3C]/15 mb-3" />
-            <p className="text-sm text-[#8B5E3C]/50">
+            <Award size={48} className="mx-auto text-primary/15 mb-3" />
+            <p className="text-sm text-primary/50">
               No results recorded yet.
             </p>
           </div>
@@ -189,32 +189,32 @@ export default function StudentProfileClient({
             {history.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-[#FAF7F2] rounded-xl hover:bg-[#8B5E3C]/5 transition-colors gap-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-muted rounded-xl hover:bg-primary/5 transition-colors gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black flex-shrink-0 ${
                       entry.session.isActive
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-[#8B5E3C]/10 text-[#8B5E3C]"
+                        ? "bg-success/10 text-success"
+                        : "bg-primary/10 text-primary"
                     }`}
                   >
                     {entry.session.term[0]}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-bold text-[#3D1902] text-sm">
+                    <p className="font-bold text-foreground text-sm">
                       {entry.session.year} — {entry.session.term} Term
                       {entry.session.isActive && (
-                        <span className="ml-2 px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-semibold">
+                        <span className="ml-2 px-2 py-0.5 bg-success/10 text-success rounded-full text-[10px] font-semibold">
                           Active
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-[#8B5E3C]/50">
+                    <p className="text-xs text-primary/50">
                       {entry.subjects} subjects • {entry.remark || "No remark"}
                     </p>
                     {entry.classTeacherComment && (
-                      <p className="text-xs text-[#8B5E3C]/40 mt-0.5 italic truncate">
+                      <p className="text-xs text-primary/40 mt-0.5 italic truncate">
                         &ldquo;{entry.classTeacherComment}&rdquo;
                       </p>
                     )}
@@ -222,21 +222,21 @@ export default function StudentProfileClient({
                 </div>
                 <div className="flex items-center gap-3 sm:flex-shrink-0">
                   <div className="text-right">
-                    <p className="text-lg font-black text-[#3D1902]">
+                    <p className="text-lg font-black text-foreground">
                       {entry.percentageAvg !== null ? `${entry.percentageAvg}%` : "—"}
                     </p>
-                    <p className="text-[10px] text-[#8B5E3C]/50">
+                    <p className="text-[10px] text-primary/50">
                       {entry.totalScore ?? "—"} / {entry.totalCumulative ?? "—"}
                     </p>
                   </div>
                   <span
                     className={`px-3 py-1.5 rounded-xl text-xs font-black ${
                       entry.grade === "A"
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-success/10 text-success"
                         : entry.grade === "B"
                         ? "bg-blue-100 text-blue-700"
                         : entry.grade === "C"
-                        ? "bg-amber-100 text-amber-700"
+                        ? "bg-warning/15 text-warning-foreground dark:text-warning"
                         : "bg-rose-100 text-rose-700"
                     }`}
                   >
@@ -252,7 +252,7 @@ export default function StudentProfileClient({
       {/* Back Button */}
       <Link
         href="/admin-portal/students"
-        className="inline-flex items-center gap-1 py-3 text-sm font-bold text-[#8B5E3C] hover:text-[#3D1902] transition-colors"
+        className="inline-flex items-center gap-1 py-3 text-sm font-bold text-primary hover:text-foreground transition-colors"
       >
         <ArrowLeft size={16} /> Back to Students
       </Link>

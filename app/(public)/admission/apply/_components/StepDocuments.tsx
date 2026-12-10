@@ -122,10 +122,10 @@ export default function StepDocuments() {
 
   return (
     <div>
-      <h2 className="mb-2 text-xl font-bold text-[#1B3A5C]">
+      <h2 className="mb-2 text-xl font-bold text-foreground">
         Document Upload
       </h2>
-      <p className="mb-6 text-sm text-gray-500">
+      <p className="mb-6 text-sm text-muted-foreground">
         Upload clear copies of required documents. Accepted formats: PDF,
         JPG, PNG, DOCX. Max size: 5MB per file.
       </p>
@@ -142,12 +142,12 @@ export default function StepDocuments() {
               key={doc.key}
               className={`rounded-lg border-2 border-dashed p-4 transition-colors ${
                 error
-                  ? "border-red-300 bg-red-50"
+                  ? "border-destructive/30 bg-destructive/10"
                   : isUploaded
-                  ? "border-green-300 bg-green-50"
+                  ? "border-success/30 bg-success/10"
                   : isUploading
-                  ? "border-amber-300 bg-amber-50"
-                  : "border-gray-300 hover:border-[#1B3A5C]"
+                  ? "border-primary/30 bg-primary/10"
+                  : "border-border hover:border-primary"
               }`}
             >
               <Label
@@ -158,36 +158,36 @@ export default function StepDocuments() {
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-lg ${
                       error
-                        ? "bg-red-100"
+                        ? "bg-destructive/10"
                         : isUploaded
-                        ? "bg-green-100"
-                        : "bg-gray-100"
+                        ? "bg-success/10"
+                        : "bg-muted"
                     }`}
                   >
                     {isUploading ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-amber-600" />
+                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
                     ) : error ? (
-                      <AlertCircle className="h-5 w-5 text-red-600" />
+                      <AlertCircle className="h-5 w-5 text-destructive" />
                     ) : isUploaded ? (
-                      <CheckCircle2 className="h-5 w-5 text-green-600" />
+                      <CheckCircle2 className="h-5 w-5 text-success" />
                     ) : (
-                      <FileText className="h-5 w-5 text-gray-400" />
+                      <FileText className="h-5 w-5 text-muted-foreground" />
                     )}
                   </div>
                   <div>
-                    <p className="font-medium text-gray-700">
+                    <p className="font-medium text-foreground/80">
                       {doc.label}
                       {doc.required && (
-                        <span className="ml-1 text-red-500">*</span>
+                        <span className="ml-1 text-destructive">*</span>
                       )}
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       {error ? (
-                        <span className="text-red-500">{error}</span>
+                        <span className="text-destructive">{error}</span>
                       ) : isUploading ? (
                         "Uploading..."
                       ) : fileName ? (
-                        <span className="text-green-600">✓ {fileName}</span>
+                        <span className="text-success">✓ {fileName}</span>
                       ) : (
                         "Click to upload"
                       )}
@@ -196,7 +196,7 @@ export default function StepDocuments() {
                 </div>
 
                 {!isUploading && (
-                  <Upload className="h-5 w-5 text-gray-400" />
+                  <Upload className="h-5 w-5 text-muted-foreground" />
                 )}
               </Label>
               <input
@@ -217,7 +217,7 @@ export default function StepDocuments() {
         })}
       </div>
 
-      <p className="mt-4 text-xs text-gray-400">
+      <p className="mt-4 text-xs text-muted-foreground">
         Your documents are securely uploaded and will only be used for
         admission processing.
       </p>

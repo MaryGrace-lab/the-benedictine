@@ -6,8 +6,8 @@ import { motion } from 'framer-motion';
 
 export default function LogoShowcase() {
   return (
-    <section className="py-16 md:py-28 bg-white overflow-hidden lg:hidden">
-      <div className="container mx-auto px-4 text-center">
+    <section className="py-16 md:py-28 bg-background overflow-hidden lg:hidden">
+      <div className="content-container text-center">
         <motion.div
           initial={{ opacity: 0, scale: 0.7 }}
           whileInView={{ opacity: 1, scale: 1 }}
@@ -37,7 +37,7 @@ export default function LogoShowcase() {
             <motion.div
               animate={{ x: ["-100%", "100%"] }}
               transition={{ duration: 4, ease: "easeInOut", repeat: Infinity }}
-              className="absolute inset-0 bg-gradient-to-r from-transparent via-[#eab308]/30 to-transparent skew-x-12"
+              className="absolute inset-0 bg-gradient-to-r from-transparent via-brand-gold/30 to-transparent skew-x-12"
             />
           </motion.div>
         </motion.div>
@@ -49,7 +49,7 @@ export default function LogoShowcase() {
           transition={{ delay: 0.4, duration: 0.6 }}
           className="mt-8"
         >
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-[#1B3A5C] tracking-tight">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-foreground tracking-tight">
             Excellence &amp; Character
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-md mx-auto">

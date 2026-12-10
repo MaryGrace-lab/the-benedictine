@@ -11,7 +11,7 @@ import {
 
 export default function FAQ() {
   return (
-    <section className="bg-gray-50 py-20 dark:bg-gray-900">
+    <section className="bg-muted py-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -19,10 +19,10 @@ export default function FAQ() {
           viewport={{ once: true }}
           className="text-center"
         >
-          <h2 className="text-3xl font-bold tracking-tight text-[#1B3A5C] sm:text-4xl">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Frequently Asked Questions
           </h2>
-          <p className="mt-4 text-lg text-gray-600">
+          <p className="mt-4 text-lg text-muted-foreground">
             Find answers to common questions about our admission process.
           </p>
         </motion.div>
@@ -39,12 +39,12 @@ export default function FAQ() {
               <AccordionItem
                 key={index}
                 value={`item-${index}`}
-                className="rounded-xl border border-gray-200 bg-white px-6 dark:border-gray-800 dark:bg-gray-950"
+                className="rounded-xl border border-border bg-card px-6"
               >
-                <AccordionTrigger className="py-4 text-left text-[#1B3A5C] hover:no-underline">
+                <AccordionTrigger className="py-4 text-left text-foreground hover:no-underline">
                   {faq.question}
                 </AccordionTrigger>
-                <AccordionContent className="pb-4 text-gray-600 leading-relaxed">
+                <AccordionContent className="pb-4 text-muted-foreground leading-relaxed">
                   {faq.answer}
                 </AccordionContent>
               </AccordionItem>

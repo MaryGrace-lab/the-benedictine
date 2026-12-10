@@ -54,7 +54,7 @@ export default function TestimonialCarousel({ testimonials }: TestimonialCarouse
             {[...Array(5)].map((_, s) => (
               <Star
                 key={s}
-                className="w-5 h-5 fill-[#eab308] text-[#eab308]"
+                className="w-5 h-5 fill-brand-gold text-brand-gold"
                 aria-hidden="true"
               />
             ))}
@@ -79,7 +79,7 @@ export default function TestimonialCarousel({ testimonials }: TestimonialCarouse
             onClick={() => goToSlide(index)}
             className={`h-2.5 rounded-full transition-all duration-300 ${
               index === currentIndex
-                ? 'w-8 bg-[#eab308]'
+                ? 'w-8 bg-brand-gold'
                 : 'w-2.5 bg-white/30 hover:bg-white/50'
             }`}
             aria-label={`Go to testimonial ${index + 1}`}

@@ -14,7 +14,7 @@ const GalleryLightbox = dynamic(
     loading: () => (
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="aspect-square rounded-xl bg-stone-200 animate-pulse" />
+          <div key={i} className="aspect-square rounded-xl bg-muted animate-pulse" />
         ))}
       </div>
     ),
@@ -35,7 +35,7 @@ export default function GallerySection({ images }: GallerySectionProps) {
 
   return (
     <section className="py-16 bg-muted/30">
-      <div className="container mx-auto px-4">
+      <div className="content-container">
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
@@ -46,15 +46,15 @@ export default function GallerySection({ images }: GallerySectionProps) {
               Our School Gallery
             </h2>
             {hasMoreImages && (
-              <Link href="/gallery" prefetch={true}>
-                <Button
+              <Button asChild
                   variant="outline"
-                  className="mt-2 sm:mt-0 border-[#1B3A5C] text-[#1B3A5C] hover:bg-[#1B3A5C] hover:text-white transition-all group"
+                  className="mt-2 sm:mt-0 border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground transition-all group"
                 >
+                <Link href="/gallery" prefetch={true}>
                   See More
                   <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
           </div>
           <p className="text-muted-foreground mb-10 max-w-2xl">

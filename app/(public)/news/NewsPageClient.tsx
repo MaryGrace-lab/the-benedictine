@@ -20,7 +20,7 @@ function NewsCard({ item, index }: { item: NewsItem; index: number }) {
       {/* Image */}
       <div className="h-64 overflow-hidden relative">
         <div className="absolute top-4 left-4 z-10">
-          <span className="px-3 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[#270f01] text-xs font-bold uppercase tracking-wider">
+          <span className="px-3 py-1 rounded-full bg-white/90 backdrop-blur-sm text-foreground text-xs font-bold uppercase tracking-wider">
             {item.category}
           </span>
         </div>
@@ -36,16 +36,16 @@ function NewsCard({ item, index }: { item: NewsItem; index: number }) {
       {/* Content */}
       <div className="p-8">
         <div className="flex items-center gap-2 mb-4 text-muted-foreground">
-          <Calendar className="w-4 h-4 text-[#d4af37]" aria-hidden="true" />
+          <Calendar className="w-4 h-4 text-brand-gold" aria-hidden="true" />
           <span className="text-xs font-medium uppercase tracking-wide">{item.date}</span>
         </div>
-        <h3 className="text-2xl font-heading font-bold text-foreground mb-3 group-hover:text-[#270f01] transition-colors">
+        <h3 className="text-2xl font-heading font-bold text-foreground mb-3 group-hover:text-foreground transition-colors">
           {item.title}
         </h3>
         <p className="text-muted-foreground leading-relaxed mb-6 line-clamp-2">
           {item.excerpt}
         </p>
-        <div className="flex items-center text-[#270f01] font-bold text-sm gap-2 cursor-pointer">
+        <div className="flex items-center text-foreground font-bold text-sm gap-2 cursor-pointer">
           Read Story
           <ArrowRight
             className="w-4 h-4 group-hover:translate-x-2 transition-transform"
@@ -72,7 +72,7 @@ export default function NewsPageClient() {
 
       {/* News Grid */}
       <section className="py-20 bg-background">
-        <div className="container mx-auto px-4">
+        <div className="content-container">
           <div className="grid md:grid-cols-2 gap-10">
             {newsItems.map((item, i) => (
               <NewsCard key={item.id} item={item} index={i} />

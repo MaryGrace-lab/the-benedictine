@@ -15,8 +15,8 @@ export default function AnnouncementBar({ text, linkText, linkHref }: Announceme
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="bg-[#eab308] py-2.5 px-4 border-b border-black/5">
-      <div className="container mx-auto flex items-center justify-center gap-3 text-[#270f01]">
+    <div className="bg-brand-gold py-2.5 px-4 border-b border-black/5">
+      <div className="content-container flex items-center justify-center gap-3 text-foreground">
         <motion.div
           animate={shouldReduceMotion ? {} : { scale: [1, 1.15, 1] }}
           transition={{ repeat: Infinity, duration: 2 }}
@@ -25,7 +25,7 @@ export default function AnnouncementBar({ text, linkText, linkHref }: Announceme
           <Bell className="w-4 h-4" aria-hidden="true" />
         </motion.div>
         <p className="text-xs md:text-sm font-bold font-sans text-center leading-tight">
-          <span className="uppercase tracking-wider mr-2 bg-[#270f01] text-white px-1.5 py-0.5 rounded text-[9px] md:text-[10px]">
+          <span className="uppercase tracking-wider mr-2 bg-hero text-white px-1.5 py-0.5 rounded text-[9px] md:text-[10px]">
             Notice
           </span>
           {text}

@@ -21,7 +21,7 @@ const DesktopNav = ({ isLoginDropdownOpen, setIsLoginDropdownOpen }: DesktopNavP
           key={link.href} 
           href={link.href} 
           className={`px-3 py-2 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all ${
-            pathname === link.href ? 'text-orange-600' : 'text-stone-600 hover:text-orange-600 hover:bg-stone-50'
+            pathname === link.href ? 'text-primary' : 'text-muted-foreground hover:text-primary hover:bg-muted'
           }`}
         >
           {link.label}

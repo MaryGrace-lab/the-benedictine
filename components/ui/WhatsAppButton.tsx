@@ -24,13 +24,13 @@ useEffect(() => {
     <div className="fixed bottom-24 right-6 z-30 flex flex-col items-end gap-2">
       {/* Tooltip */}
       {showTooltip && (
-        <div className="bg-white text-gray-800 text-sm font-medium px-4 py-2 rounded-2xl shadow-lg border border-gray-100 animate-bounce-slow relative">
+        <div className="bg-card text-foreground text-sm font-medium px-4 py-2 rounded-2xl shadow-lg border border-border animate-bounce-slow relative">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <MessageCircle className="w-4 h-4 text-green-600 shrink-0" aria-hidden="true" />
+            <MessageCircle className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
             Chat with us!
           </span>
           {/* Triangle pointer */}
-          <div className="absolute -bottom-2 right-6 w-3 h-3 bg-white border-r border-b border-gray-100 rotate-45" />
+          <div className="absolute -bottom-2 right-6 w-3 h-3 bg-card border-r border-b border-border rotate-45" />
         </div>
       )}
 
@@ -44,11 +44,11 @@ useEffect(() => {
         title="Chat with us on WhatsApp"
       >
          {/* Pulsing Rings – adjust sizes to match button */}
-        <span className="absolute inset-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-green-500 animate-ping opacity-30" />
-        <span className="absolute inset-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-green-500 animate-pulse opacity-20" />
+        <span className="absolute inset-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-success animate-ping opacity-30" />
+        <span className="absolute inset-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-success animate-pulse opacity-20" />
 
          {/* Button – responsive size */}
-        <span className="relative w-12 h-12 sm:w-14 sm:h-14 bg-green-500 rounded-full flex items-center justify-center shadow-lg hover:bg-green-600 hover:scale-110 active:scale-95 transition-all duration-300 z-10">
+        <span className="relative w-12 h-12 sm:w-14 sm:h-14 bg-success rounded-full flex items-center justify-center shadow-lg hover:bg-success hover:scale-110 active:scale-95 transition-all duration-300 z-10">
           <svg
             viewBox="0 0 24 24"
             className="w-6 h-6 sm:w-7 sm:h-7 text-white fill-current"

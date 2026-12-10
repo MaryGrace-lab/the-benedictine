@@ -17,13 +17,13 @@ export const metadata: Metadata = {
 
 export default function AdmissionPage() {
   return (
-    <main>
+    <div>
       <AdmissionHero />
       <AdmissionProcess />
       <AdmissionRequirements />
       <FeesInfo />
       <FAQ />
       <ContactAdmission />
-    </main>
+    </div>
   );
 }

@@ -207,35 +207,35 @@ export default function ApplicationWizard() {
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-900">
+      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           className="w-full max-w-md text-center"
         >
-          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
-            <CheckCircle2 className="h-10 w-10 text-green-600" />
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success/10">
+            <CheckCircle2 className="h-10 w-10 text-success" />
           </div>
-          <h1 className="text-2xl font-bold text-[#1B3A5C]">
+          <h1 className="text-2xl font-bold text-foreground">
             Application Submitted!
           </h1>
-          <p className="mt-3 text-gray-600">
+          <p className="mt-3 text-muted-foreground">
             Your application has been received and is being processed.
           </p>
-          <div className="mt-6 rounded-xl bg-white p-6 shadow-sm dark:bg-gray-950">
-            <p className="text-sm text-gray-500">Registration Number</p>
-            <p className="mt-1 font-mono text-xl font-bold text-[#1B3A5C]">
+          <div className="mt-6 rounded-xl bg-card p-6 shadow-sm">
+            <p className="text-sm text-muted-foreground">Registration Number</p>
+            <p className="mt-1 font-mono text-xl font-bold text-foreground">
               {registrationNumber}
             </p>
-            <p className="mt-4 text-sm text-gray-500">
+            <p className="mt-4 text-sm text-muted-foreground">
               Please save this number for future reference.
             </p>
           </div>
-          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-gray-500">
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Mail className="h-4 w-4" />
             A confirmation email has been sent to your email address.
           </div>
-          <div className="mt-6 rounded-lg bg-blue-50 p-4 text-sm text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+          <div className="mt-6 rounded-lg border border-primary/20 bg-primary/10 p-4 text-sm text-foreground">
             <p className="font-medium">What happens next?</p>
             <ul className="mt-2 list-inside list-disc space-y-1">
               <li>Your application will be reviewed within <strong>2-7 working days</strong></li>
@@ -246,7 +246,7 @@ export default function ApplicationWizard() {
           <div className="mt-4">
             <Link
               href="/admission/track"
-              className="inline-flex items-center text-sm font-medium text-[#1B3A5C] hover:underline"
+              className="inline-flex items-center text-sm font-medium text-foreground hover:underline"
             >
               <Search className="mr-1 h-4 w-4" />
               Track Your Application
@@ -258,13 +258,13 @@ export default function ApplicationWizard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 dark:bg-gray-900">
+    <div className="min-h-screen bg-muted py-10">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-[#1B3A5C] sm:text-3xl">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
             Admission Application
           </h1>
-          <p className="mt-2 text-gray-600">
+          <p className="mt-2 text-muted-foreground">
             The Benedictine Academy — 2026/2027 Academic Session
           </p>
         </div>
@@ -283,10 +283,10 @@ export default function ApplicationWizard() {
                 <div
                   className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all ${
                     isCompleted
-                      ? "bg-green-500 text-white"
+                      ? "bg-success text-white"
                       : isActive
-                      ? "bg-[#1B3A5C] text-white"
-                      : "bg-gray-200 text-gray-500 dark:bg-gray-700"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {isCompleted ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -294,10 +294,10 @@ export default function ApplicationWizard() {
                 <span
                   className={`hidden text-xs font-medium sm:block ${
                     isActive
-                      ? "text-[#1B3A5C]"
+                      ? "text-foreground"
                       : isCompleted
-                      ? "text-green-600"
-                      : "text-gray-400"
+                      ? "text-success"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {step.title}
@@ -308,12 +308,12 @@ export default function ApplicationWizard() {
         </div>
 
         {error && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-950 sm:p-8">
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
@@ -332,14 +332,14 @@ export default function ApplicationWizard() {
             variant="outline"
             onClick={prevStep}
             disabled={currentStep === 1}
-            className="border-gray-300"
+            className="border-border"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
             Previous
           </Button>
 
           {currentStep < 6 && (
-            <Button onClick={handleNext} className="bg-[#1B3A5C] hover:bg-[#1F4D7B]">
+            <Button onClick={handleNext} className="bg-primary hover:bg-primary/90">
               Save & Continue
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
@@ -349,7 +349,7 @@ export default function ApplicationWizard() {
             <Button
               onClick={handleSubmit}
               disabled={submitting}
-              className="bg-green-600 hover:bg-green-700"
+              className="bg-success hover:bg-success"
             >
               {submitting ? (
                 <>

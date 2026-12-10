@@ -26,8 +26,8 @@ const iconMap: Record<string, React.ElementType> = {
 
 export default function AdmissionProcess() {
   return (
-    <section className="bg-white py-20 dark:bg-gray-950">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section className="bg-background py-20">
+      <div className="content-container">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -35,10 +35,10 @@ export default function AdmissionProcess() {
           transition={{ duration: 0.5 }}
           className="mx-auto max-w-2xl text-center"
         >
-          <h2 className="text-3xl font-bold tracking-tight text-[#1B3A5C] sm:text-4xl">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Admission Process
           </h2>
-          <p className="mt-4 text-lg text-gray-600">
+          <p className="mt-4 text-lg text-muted-foreground">
             Our streamlined admission process makes it easy to enroll your child.
             Follow these steps to get started.
           </p>
@@ -54,18 +54,18 @@ export default function AdmissionProcess() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1, duration: 0.5 }}
-                className="group relative rounded-2xl border border-gray-200 bg-white p-6 transition-all hover:border-amber-200 hover:shadow-lg dark:border-gray-800 dark:bg-gray-900"
+                className="group relative rounded-2xl border border-border bg-card p-6 transition-all hover:border-primary/30 hover:shadow-lg"
               >
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600 group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                   <Icon className="h-6 w-6" />
                 </div>
-                <div className="absolute right-4 top-4 text-4xl font-bold text-gray-100 dark:text-gray-800">
+                <div className="absolute right-4 top-4 text-4xl font-bold text-muted-foreground/15">
                   {step.step}
                 </div>
-                <h3 className="text-lg font-semibold text-[#1B3A5C]">
+                <h3 className="text-lg font-semibold text-foreground">
                   {step.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {step.description}
                 </p>
               </motion.div>

@@ -92,25 +92,24 @@ Senior Secondary Departments:
 
 # SUBJECTS
 
-Subjects include:
+Junior Secondary (JSS 1 – JSS 3):
+English Studies, Mathematics, Christian Religious Studies, Social and Citizenship Studies,
+Cultural and Creative Arts (CCA), Intermediate Science, Digital Technologies, Business Studies,
+Nigerian History.
 
-- Mathematics
-- English Language
-- Basic Science
-- Social Studies
-- Business Studies
-- ICT
-- Civic Education
-- Religious Studies
-- Agricultural Science
-- Literature
-- Economics
-- Government
-- Chemistry
-- Physics
-- Biology
+SS 1:
+English Language, General Mathematics, Citizenship and Heritage Studies, Digital Technologies,
+Biology, Chemistry, Physics, Agriculture, Geography, Government, Christian Religious Studies,
+Literature in English, Marketing, Economics.
 
-and other approved subjects.
+SS 2 – SS 3 (Art):
+English Studies, General Mathematics, Christian Religious Studies, Literature in English,
+Government, Economics, Marketing, Citizenship and Heritage Studies, Biology.
+
+SS 2 – SS 3 (Science):
+English Studies, General Mathematics, Biology, Physics, Chemistry, Geography, Economics,
+Marketing, Agricultural Science, Citizenship and Heritage Studies.
+
 
 # GRADING SYSTEM
 

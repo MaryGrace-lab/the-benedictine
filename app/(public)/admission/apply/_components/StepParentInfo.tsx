@@ -24,11 +24,11 @@ export default function StepParentInfo({ errors = {} }: Props) {
   } = useApplicationForm();
 
   const inputClass = (field: string) =>
-    `mt-1 ${errors[field] ? "border-red-500 focus:border-red-500 focus:ring-red-200" : ""}`;
+    `mt-1 ${errors[field] ? "border-destructive focus:border-destructive focus:ring-destructive/30" : ""}`;
 
   return (
     <div>
-      <h2 className="mb-6 text-xl font-bold text-[#1B3A5C]">Parent / Guardian Information</h2>
+      <h2 className="mb-6 text-xl font-bold text-foreground">Parent / Guardian Information</h2>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="fatherName">Father&apos;s Name *</Label>
@@ -39,7 +39,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             placeholder="Full name"
             className={inputClass("fatherName")}
           />
-          {errors.fatherName && <p className="text-xs text-red-500 mt-1">{errors.fatherName}</p>}
+          {errors.fatherName && <p className="text-xs text-destructive mt-1">{errors.fatherName}</p>}
         </div>
 
         <div>
@@ -51,7 +51,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             placeholder="Full name"
             className={inputClass("motherName")}
           />
-          {errors.motherName && <p className="text-xs text-red-500 mt-1">{errors.motherName}</p>}
+          {errors.motherName && <p className="text-xs text-destructive mt-1">{errors.motherName}</p>}
         </div>
 
         <div>
@@ -74,7 +74,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             placeholder="Parent/Guardian occupation"
             className={inputClass("occupation")}
           />
-          {errors.occupation && <p className="text-xs text-red-500 mt-1">{errors.occupation}</p>}
+          {errors.occupation && <p className="text-xs text-destructive mt-1">{errors.occupation}</p>}
         </div>
 
         <div>
@@ -87,7 +87,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             placeholder="parent@email.com"
             className={inputClass("email")}
           />
-          {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
+          {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
         </div>
 
         <div>
@@ -99,7 +99,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             placeholder="+234 800 000 0000"
             className={inputClass("phoneNumber")}
           />
-          {errors.phoneNumber && <p className="text-xs text-red-500 mt-1">{errors.phoneNumber}</p>}
+          {errors.phoneNumber && <p className="text-xs text-destructive mt-1">{errors.phoneNumber}</p>}
         </div>
 
         <div>
@@ -123,7 +123,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             className={inputClass("residentialAddress")}
           />
           {errors.residentialAddress && (
-            <p className="text-xs text-red-500 mt-1">{errors.residentialAddress}</p>
+            <p className="text-xs text-destructive mt-1">{errors.residentialAddress}</p>
           )}
         </div>
 
@@ -137,7 +137,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             className={inputClass("emergencyContact")}
           />
           {errors.emergencyContact && (
-            <p className="text-xs text-red-500 mt-1">{errors.emergencyContact}</p>
+            <p className="text-xs text-destructive mt-1">{errors.emergencyContact}</p>
           )}
         </div>
 
@@ -151,7 +151,7 @@ export default function StepParentInfo({ errors = {} }: Props) {
             className={inputClass("emergencyPhone")}
           />
           {errors.emergencyPhone && (
-            <p className="text-xs text-red-500 mt-1">{errors.emergencyPhone}</p>
+            <p className="text-xs text-destructive mt-1">{errors.emergencyPhone}</p>
           )}
         </div>
       </div>

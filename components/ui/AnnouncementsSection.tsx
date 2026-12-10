@@ -14,7 +14,7 @@ export default function AnnouncementsSection({ announcements }: AnnouncementsSec
 
   return (
     <section className="py-16 bg-muted/50">
-      <div className="container mx-auto px-4">
+      <div className="content-container">
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
@@ -39,7 +39,7 @@ export default function AnnouncementsSection({ announcements }: AnnouncementsSec
                   scale: 1.03,
                   boxShadow: "0 20px 40px -12px rgba(0,0,0,0.15)",
                 }}
-                className="bg-card rounded-xl p-5 shadow-card border border-border hover:border-[#eab308]/50 transition-all h-full"
+                className="bg-card rounded-xl p-5 shadow-card border border-border hover:border-brand-gold/50 transition-all h-full"
               >
                 <div className="flex items-center gap-2 mb-3">
                   <span

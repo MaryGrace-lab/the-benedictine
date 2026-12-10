@@ -9,18 +9,18 @@ import { CheckCircle2, FileText, Clock } from "lucide-react";
 
 export default function AdmissionRequirements() {
   return (
-    <section className="bg-gray-50 py-20 dark:bg-gray-900">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section className="bg-muted py-20">
+      <div className="content-container">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           className="mx-auto max-w-2xl text-center"
         >
-          <h2 className="text-3xl font-bold tracking-tight text-[#1B3A5C] sm:text-4xl">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Admission Requirements
           </h2>
-          <p className="mt-4 text-lg text-gray-600">
+          <p className="mt-4 text-lg text-muted-foreground">
             Requirements vary by class level. Select a class to see
             specific requirements.
           </p>
@@ -51,13 +51,13 @@ export default function AdmissionRequirements() {
                         <Badge variant="default">
                           {group.title}
                         </Badge>
-                        <span className="flex items-center gap-1 text-sm text-gray-500">
+                        <span className="flex items-center gap-1 text-sm text-muted-foreground">
                           <Clock className="h-4 w-4" />
                           {group.ageRange}
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-semibold text-[#1B3A5C]">
+                      <h3 className="text-lg font-semibold text-foreground">
                         Available Classes
                       </h3>
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -71,16 +71,16 @@ export default function AdmissionRequirements() {
                         ))}
                       </div>
 
-                      <h3 className="mt-6 text-lg font-semibold text-[#1B3A5C]">
+                      <h3 className="mt-6 text-lg font-semibold text-foreground">
                         Specific Requirements
                       </h3>
                       <ul className="mt-3 space-y-2">
                         {group.requirements.map((req, i) => (
                           <li
                             key={i}
-                            className="flex items-start gap-2 text-sm text-gray-600"
+                            className="flex items-start gap-2 text-sm text-muted-foreground"
                           >
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-green-500" />
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
                             {req}
                           </li>
                         ))}
@@ -92,17 +92,17 @@ export default function AdmissionRequirements() {
                   <div className="space-y-6">
                     <Card>
                       <CardContent className="p-6">
-                        <h3 className="flex items-center gap-2 text-lg font-semibold text-[#1B3A5C]">
-                          <FileText className="h-5 w-5 text-amber-500" />
+                        <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                          <FileText className="h-5 w-5 text-primary" />
                           General Requirements
                         </h3>
                         <ul className="mt-3 space-y-2">
                           {generalRequirements.map((req, i) => (
                             <li
                               key={i}
-                              className="flex items-start gap-2 text-sm text-gray-600"
+                              className="flex items-start gap-2 text-sm text-muted-foreground"
                             >
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-green-500" />
+                              <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
                               {req}
                             </li>
                           ))}
@@ -112,17 +112,17 @@ export default function AdmissionRequirements() {
 
                     <Card>
                       <CardContent className="p-6">
-                        <h3 className="flex items-center gap-2 text-lg font-semibold text-[#1B3A5C]">
-                          <FileText className="h-5 w-5 text-amber-500" />
+                        <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                          <FileText className="h-5 w-5 text-primary" />
                           Required Documents
                         </h3>
                         <ul className="mt-3 space-y-2">
                           {requiredDocuments.map((doc, i) => (
                             <li
                               key={i}
-                              className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800"
+                              className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm"
                             >
-                              <span className="text-gray-700 dark:text-gray-300">
+                              <span className="text-foreground/80">
                                 {doc.name}
                               </span>
                               <Badge variant="secondary">

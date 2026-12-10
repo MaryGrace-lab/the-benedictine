@@ -17,7 +17,7 @@ export default function BackButton({ href, label }: { href: string; label: strin
   return (
     <button
       onClick={() => router.push(href)}
-      className="w-full mt-4 py-3 text-slate-600 hover:text-slate-800 font-medium text-sm"
+      className="w-full mt-4 py-3 text-muted-foreground hover:text-foreground font-medium text-sm"
       aria-label={label}
     >
       ← {label}

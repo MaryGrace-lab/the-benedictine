@@ -49,7 +49,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   }, [isMobileMenuOpen]);
 
   return (
-    <div className="flex flex-col min-h-screen selection:bg-orange-100 selection:text-orange-900 bg-white">
+    <div className="flex flex-col min-h-screen selection:bg-primary/10 selection:text-primary bg-background">
       <Header
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -58,7 +58,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
-      <main className="flex-1 pt-16 md:pt-20">{children}</main>
+      <main id="main-content" className="flex-1 pt-16 md:pt-20">{children}</main>
       <Footer />
       <WhatsAppButton />
       <ChatAssistant />

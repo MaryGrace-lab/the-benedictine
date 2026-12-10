@@ -142,12 +142,12 @@ export function TrackApplicationClient() {
   const StatusIcon = status?.icon;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12 dark:bg-gray-900">
+    <div className="flex min-h-screen items-center justify-center bg-muted px-4 py-12">
       <div className="w-full max-w-lg">
         {/* Back link */}
         <Link
           href="/admission"
-          className="mb-6 inline-flex items-center text-sm text-gray-500 hover:text-[#1B3A5C]"
+          className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="mr-1 h-4 w-4" />
           Back to Admissions
@@ -157,10 +157,10 @@ export function TrackApplicationClient() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <h1 className="text-2xl font-bold text-[#1B3A5C] sm:text-3xl">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
             Track Application
           </h1>
-          <p className="mt-2 text-gray-600">
+          <p className="mt-2 text-muted-foreground">
             Enter your registration number and email to check your application
             status.
           </p>
@@ -196,7 +196,7 @@ export function TrackApplicationClient() {
               </div>
 
               {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                   {error}
                 </div>
               )}
@@ -204,7 +204,7 @@ export function TrackApplicationClient() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-[#1B3A5C] hover:bg-[#1F4D7B]"
+                className="w-full bg-primary hover:bg-primary/90"
               >
                 {loading ? (
                   <>
@@ -233,7 +233,7 @@ export function TrackApplicationClient() {
               <Card>
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-[#1B3A5C]">
+                    <h2 className="text-lg font-semibold text-foreground">
                       Application Status
                     </h2>
                     <Badge variant={status.color}>
@@ -242,46 +242,46 @@ export function TrackApplicationClient() {
 </Badge>
                   </div>
 
-                  <p className="mt-3 text-sm text-gray-600">
+                  <p className="mt-3 text-sm text-muted-foreground">
                     {status.description}
                   </p>
 
-                  <div className="mt-6 space-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                  <div className="mt-6 space-y-3 border-t border-border pt-4">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-500">Registration Number</span>
-                      <span className="font-mono font-medium text-[#1B3A5C]">
+                      <span className="text-muted-foreground">Registration Number</span>
+                      <span className="font-mono font-medium text-foreground">
                         {application.registrationNumber}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-500">Child Name</span>
-                      <span className="font-medium text-[#1B3A5C]">
+                      <span className="text-muted-foreground">Child Name</span>
+                      <span className="font-medium text-foreground">
                         {application.surname} {application.firstName}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-500">Applying Class</span>
-                      <span className="font-medium text-[#1B3A5C]">
+                      <span className="text-muted-foreground">Applying Class</span>
+                      <span className="font-medium text-foreground">
                         {application.applyingClass}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-500">Session</span>
-                      <span className="font-medium text-[#1B3A5C]">
+                      <span className="text-muted-foreground">Session</span>
+                      <span className="font-medium text-foreground">
                         {application.session}
                       </span>
                     </div>
                     {application.submittedAt && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Submitted</span>
-                        <span className="font-medium text-[#1B3A5C]">
+                        <span className="text-muted-foreground">Submitted</span>
+                        <span className="font-medium text-foreground">
                           {new Date(application.submittedAt).toDateString()}
                         </span>
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+                  <div className="mt-4 rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm text-foreground">
                     All updates will be sent to your registered email address.
                     Please check your inbox (and spam folder) regularly.
                   </div>

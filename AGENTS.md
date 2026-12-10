@@ -21,7 +21,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **Single Source of Truth (`app/globals.css`)**:
   - `:root` (Light) and `.dark` (Dark) define Benedictine Academy's semantic OKLCH tokens derived from the school palette: Warm Parchment (`#FAF7F2`), Deep Espresso (`#3D1902` / `#270F01`), Warm Cognac (`#8B5E3C`), and Benedictine Gold (`#D4AF37`).
   - **Never** hardcode raw hex colors or `slate-*` / `gray-*` utilities inside portal pages or components. Always use semantic tokens (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `text-primary-foreground`, `border-border`, `text-destructive`, `bg-success`, `bg-warning`).
-  - Theme switching is handled via `next-themes` (`defaultTheme="light"`, `enableSystem`, `attribute="class"`).
+  - Theme switching is handled via `next-themes` (`defaultTheme="system"`, `enableSystem`, `attribute="class"`, `disableTransitionOnChange`).
   - Report cards (`.report-card-surface`) enforce `color-scheme: only light` with paper-white backgrounds and print cleanly in Light mode regardless of the active portal theme.
 - **`shadcn/ui` Exclusively**:
   - `components/ui/` is reserved strictly for genuine Radix-backed `shadcn/ui` primitives (`button`, `card`, `badge`, `input`, `label`, `textarea`, `select`, `table`, `tabs`, `dialog`, `alert-dialog`, `sheet`, `dropdown-menu`, `checkbox`, `switch`, `separator`, `skeleton`, `sonner`, `tooltip`, `progress`, `avatar`).

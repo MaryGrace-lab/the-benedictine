@@ -5,7 +5,7 @@ import { CoreValueCard } from './AboutAnimations';
 const CoreValuesSection = () => {
   return (
     <section className="py-24 bg-primary/3">
-      <div className="container mx-auto px-6 lg:px-12 text-center">
+      <div className="content-container text-center">
         <h2 className="text-4xl font-heading font-bold text-foreground mb-16">
           Our Core Values
         </h2>

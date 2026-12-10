@@ -26,11 +26,11 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
   } = useApplicationForm();
 
   const inputClass = (field: string) =>
-    `mt-1 ${errors[field] ? "border-red-500 focus:border-red-500 focus:ring-red-200" : ""}`;
+    `mt-1 ${errors[field] ? "border-destructive focus:border-destructive focus:ring-destructive/30" : ""}`;
 
   return (
     <div>
-      <h2 className="mb-6 text-xl font-bold text-[#1B3A5C]">Personal Information</h2>
+      <h2 className="mb-6 text-xl font-bold text-foreground">Personal Information</h2>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="surname">Surname *</Label>
@@ -41,7 +41,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="Enter surname"
             className={inputClass("surname")}
           />
-          {errors.surname && <p className="text-xs text-red-500 mt-1">{errors.surname}</p>}
+          {errors.surname && <p className="text-xs text-destructive mt-1">{errors.surname}</p>}
         </div>
 
         <div>
@@ -53,7 +53,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="Enter first name"
             className={inputClass("firstName")}
           />
-          {errors.firstName && <p className="text-xs text-red-500 mt-1">{errors.firstName}</p>}
+          {errors.firstName && <p className="text-xs text-destructive mt-1">{errors.firstName}</p>}
         </div>
 
         <div>
@@ -74,15 +74,15 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             title="Select gender"
             value={gender}
             onChange={(e) => updateField("gender", e.target.value)}
-            className={`mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1B3A5C] focus:outline-none focus:ring-1 focus:ring-[#1B3A5C] dark:border-gray-700 dark:bg-gray-800 ${
-              errors.gender ? "border-red-500 focus:border-red-500 focus:ring-red-200" : ""
+            className={`mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring ${
+              errors.gender ? "border-destructive focus:border-destructive focus:ring-destructive/30" : ""
             }`}
           >
             <option value="">Select gender</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
           </select>
-          {errors.gender && <p className="text-xs text-red-500 mt-1">{errors.gender}</p>}
+          {errors.gender && <p className="text-xs text-destructive mt-1">{errors.gender}</p>}
         </div>
 
         <div>
@@ -94,7 +94,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             onChange={(e) => updateField("dateOfBirth", e.target.value)}
             className={inputClass("dateOfBirth")}
           />
-          {errors.dateOfBirth && <p className="text-xs text-red-500 mt-1">{errors.dateOfBirth}</p>}
+          {errors.dateOfBirth && <p className="text-xs text-destructive mt-1">{errors.dateOfBirth}</p>}
         </div>
 
         <div>
@@ -106,7 +106,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="City, State"
             className={inputClass("placeOfBirth")}
           />
-          {errors.placeOfBirth && <p className="text-xs text-red-500 mt-1">{errors.placeOfBirth}</p>}
+          {errors.placeOfBirth && <p className="text-xs text-destructive mt-1">{errors.placeOfBirth}</p>}
         </div>
 
         <div>
@@ -118,7 +118,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="Enter nationality"
             className={inputClass("nationality")}
           />
-          {errors.nationality && <p className="text-xs text-red-500 mt-1">{errors.nationality}</p>}
+          {errors.nationality && <p className="text-xs text-destructive mt-1">{errors.nationality}</p>}
         </div>
 
         <div>
@@ -130,7 +130,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="Enter state of origin"
             className={inputClass("stateOfOrigin")}
           />
-          {errors.stateOfOrigin && <p className="text-xs text-red-500 mt-1">{errors.stateOfOrigin}</p>}
+          {errors.stateOfOrigin && <p className="text-xs text-destructive mt-1">{errors.stateOfOrigin}</p>}
         </div>
 
         <div>
@@ -142,7 +142,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             placeholder="Enter LGA"
             className={inputClass("lga")}
           />
-          {errors.lga && <p className="text-xs text-red-500 mt-1">{errors.lga}</p>}
+          {errors.lga && <p className="text-xs text-destructive mt-1">{errors.lga}</p>}
         </div>
 
         <div>
@@ -152,8 +152,8 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             title="Select religion"
             value={religion}
             onChange={(e) => updateField("religion", e.target.value)}
-            className={`mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1B3A5C] focus:outline-none focus:ring-1 focus:ring-[#1B3A5C] dark:border-gray-700 dark:bg-gray-800 ${
-              errors.religion ? "border-red-500 focus:border-red-500 focus:ring-red-200" : ""
+            className={`mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring ${
+              errors.religion ? "border-destructive focus:border-destructive focus:ring-destructive/30" : ""
             }`}
           >
             <option value="">Select religion</option>
@@ -161,7 +161,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             <option value="islam">Islam</option>
             <option value="other">Other</option>
           </select>
-          {errors.religion && <p className="text-xs text-red-500 mt-1">{errors.religion}</p>}
+          {errors.religion && <p className="text-xs text-destructive mt-1">{errors.religion}</p>}
         </div>
 
         <div>
@@ -171,7 +171,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             title="Select blood group"
             value={bloodGroup}
             onChange={(e) => updateField("bloodGroup", e.target.value)}
-            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1B3A5C] focus:outline-none focus:ring-1 focus:ring-[#1B3A5C] dark:border-gray-700 dark:bg-gray-800"
+            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
           >
             <option value="">Select blood group</option>
             <option value="A+">A+</option>
@@ -192,7 +192,7 @@ export default function StepPersonalInfo({ errors = {} }: Props) {
             title="Select genotype"
             value={genotype}
             onChange={(e) => updateField("genotype", e.target.value)}
-            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1B3A5C] focus:outline-none focus:ring-1 focus:ring-[#1B3A5C] dark:border-gray-700 dark:bg-gray-800"
+            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
           >
             <option value="">Select genotype</option>
             <option value="AA">AA</option>

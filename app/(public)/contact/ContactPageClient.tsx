@@ -21,7 +21,7 @@ function AnimatedHero() {
       transition={{ duration: 0.6 }}
     >
       <h1 className="text-4xl sm:text-5xl md:text-7xl font-heading font-bold text-white mb-4 md:mb-6 leading-tight">
-        Contact <span className="text-[#d4af37]">Us</span>
+        Contact <span className="text-brand-gold">Us</span>
       </h1>
       <p className="text-base sm:text-lg md:text-xl text-white/80 max-w-2xl font-sans leading-relaxed">
         We'd love to hear from you. Whether you have a question about admissions,
@@ -89,19 +89,19 @@ function ContactForm() {
   }
 };
 
-  const labelClass = 'text-[10px] md:text-xs font-bold uppercase tracking-widest text-[#270f01]';
+  const labelClass = 'text-[10px] md:text-xs font-bold uppercase tracking-widest text-foreground';
   const inputClass =
-    'w-full px-4 h-12 md:h-14 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d4af37]/20 focus:border-[#d4af37] transition-all font-sans text-sm md:text-base';
-  const errorClass = 'text-red-500 text-xs mt-1';
+    'w-full px-4 h-12 md:h-14 bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-gold/20 focus:border-brand-gold transition-all font-sans text-sm md:text-base';
+  const errorClass = 'text-destructive text-xs mt-1';
 
   return (
-    <div className="bg-white p-6 md:p-12 rounded-2xl md:rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100">
-      <h2 className="text-2xl md:text-3xl font-heading font-bold text-slate-800 mb-2">
+    <div className="bg-card p-6 md:p-12 rounded-2xl md:rounded-3xl shadow-xl shadow-slate-200/50 border border-border">
+      <h2 className="text-2xl md:text-3xl font-heading font-bold text-foreground mb-2">
         Send a Message
       </h2>
-      <p className="text-slate-500 mb-6 md:mb-8 text-sm font-sans">
+      <p className="text-muted-foreground mb-6 md:mb-8 text-sm font-sans">
         Fields marked with{' '}
-        <span className="text-red-500 font-bold" aria-hidden="true">
+        <span className="text-destructive font-bold" aria-hidden="true">
           *
         </span>
         <span className="sr-only"> (asterisk)</span> are compulsory.
@@ -121,7 +121,7 @@ function ContactForm() {
         <div className="grid sm:grid-cols-2 gap-4 md:gap-6">
           <div className="space-y-1.5">
             <label htmlFor="user-name" className={labelClass}>
-              Full Name <span className="text-red-500" aria-hidden="true">*</span>
+              Full Name <span className="text-destructive" aria-hidden="true">*</span>
               <span className="sr-only">(Required)</span>
             </label>
             <input
@@ -142,7 +142,7 @@ function ContactForm() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="user-email" className={labelClass}>
-              Email Address <span className="text-red-500" aria-hidden="true">*</span>
+              Email Address <span className="text-destructive" aria-hidden="true">*</span>
               <span className="sr-only">(Required)</span>
             </label>
             <input
@@ -165,7 +165,7 @@ function ContactForm() {
 
         <div className="space-y-1.5">
           <label htmlFor="user-phone" className={labelClass}>
-            Phone Number <span className="text-red-500" aria-hidden="true">*</span>
+            Phone Number <span className="text-destructive" aria-hidden="true">*</span>
             <span className="sr-only">(Required)</span>
           </label>
           <input
@@ -187,7 +187,7 @@ function ContactForm() {
 
         <div className="space-y-1.5">
           <label htmlFor="user-message" className={labelClass}>
-            Message <span className="text-red-500" aria-hidden="true">*</span>
+            Message <span className="text-destructive" aria-hidden="true">*</span>
             <span className="sr-only">(Required)</span>
           </label>
           <textarea
@@ -196,7 +196,7 @@ function ContactForm() {
             name="message"
             placeholder="How can we help?"
             rows={4}
-            className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d4af37]/20 focus:border-[#d4af37] transition-all resize-none font-sans text-sm md:text-base"
+            className="w-full p-4 bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-gold/20 focus:border-brand-gold transition-all resize-none font-sans text-sm md:text-base"
             aria-invalid={errors.message ? 'true' : 'false'}
             aria-describedby={errors.message ? 'message-error' : undefined}
           />
@@ -210,7 +210,7 @@ function ContactForm() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="group flex items-center justify-center gap-3 w-full px-8 py-4 md:py-5 bg-[#270f01] hover:bg-[#3d1902] text-white rounded-xl transition-all shadow-lg active:scale-[0.98] text-sm md:text-base font-bold disabled:opacity-70"
+          className="group flex items-center justify-center gap-3 w-full px-8 py-4 md:py-5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl transition-all shadow-lg active:scale-[0.98] text-sm md:text-base font-bold disabled:opacity-70"
         >
           {isSubmitting ? 'Sending...' : 'Send Message'}
           <ArrowRight
@@ -230,15 +230,15 @@ function ContactForm() {
    ======================================================== */
 export default function ContactPageClient() {
   return (
-    <main className="min-h-screen bg-background font-sans overflow-x-hidden">
+    <div className="min-h-screen bg-background font-sans overflow-x-hidden">
       <Toaster position="top-center" reverseOrder={false} />
 
       <HeroSection>
         <AnimatedHero />
       </HeroSection>
 
-      <section className="py-12 md:py-20 bg-slate-50">
-        <div className="container mx-auto px-4 md:px-6">
+      <section className="py-12 md:py-20 bg-muted">
+        <div className="content-container">
           <div className="grid lg:grid-cols-2 gap-10 md:gap-16">
             {/* Form column */}
             <motion.div
@@ -264,6 +264,6 @@ export default function ContactPageClient() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

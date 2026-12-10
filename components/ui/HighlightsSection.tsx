@@ -25,7 +25,7 @@ const HIGHLIGHT_ICONS: Record<
 export default function HighlightsSection({ highlights }: HighlightsSectionProps) {
   return (
     <section className="py-16">
-      <div className="container mx-auto px-4">
+      <div className="content-container">
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-4xl font-display font-bold text-foreground mb-3">
             Why Choose The Benedictine Academy?
@@ -55,7 +55,7 @@ export default function HighlightsSection({ highlights }: HighlightsSectionProps
                     "0 0 30px -8px rgba(234, 179, 8, 0.3), 0 0 60px -12px rgba(234, 179, 8, 0.15)",
                   borderColor: "rgba(234, 179, 8, 0.5)",
                 }}
-                className="text-center p-6 rounded-xl bg-card shadow-card border-2 border-transparent hover:border-[#eab308]/50 transition-all"
+                className="text-center p-6 rounded-xl bg-card shadow-card border-2 border-transparent hover:border-brand-gold/50 transition-all"
               >
                 <div
                   className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"

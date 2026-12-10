@@ -112,13 +112,13 @@ export default function ChatAssistant() {
       <div className="fixed bottom-6 right-6 z-30">
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="group flex items-center gap-2.5 px-5 py-3.5 bg-[#1B3A5C] text-white rounded-full shadow-xl shadow-[#1B3A5C]/30 hover:bg-[#162e49] transition-all duration-300 border border-[#F59E0B]/30"
+            className="group flex items-center gap-2.5 px-5 py-3.5 bg-primary text-primary-foreground rounded-full shadow-xl shadow-primary/30 hover:bg-primary/90 transition-all duration-300 border border-brand-gold/30"
         >
           {isOpen ? (
             <X className="w-5 h-5" />
           ) : (
             <>
-              <BotMessageSquare className="w-5 h-5 text-[#F59E0B]" />
+              <BotMessageSquare className="w-5 h-5 text-brand-gold" />
               <span className="hidden sm:inline text-sm font-semibold tracking-wide">
                 Ask AI Assistant
               </span>
@@ -128,7 +128,7 @@ export default function ChatAssistant() {
             </>
           )}
         </button>
-        <div className="absolute inset-0 rounded-full bg-[#F59E0B]/20 blur-2xl animate-pulse -z-10" />
+        <div className="absolute inset-0 rounded-full bg-brand-gold/20 blur-2xl animate-pulse -z-10" />
       </div>
 
       {/* Chat Window – professional, school palette */}
@@ -139,20 +139,20 @@ export default function ChatAssistant() {
             h-[85vh]
             sm:left-auto sm:right-6 sm:bottom-24
             sm:w-96 sm:h-[calc(100vh-120px)] sm:max-h-[650px]
-            bg-white rounded-t-2xl sm:rounded-2xl
-            shadow-2xl shadow-black/20 border border-[#1B3A5C]/10
+            bg-card rounded-t-2xl sm:rounded-2xl
+            shadow-2xl shadow-black/20 border border-primary/10
             overflow-hidden flex flex-col
           "
         >
           {/* Header */}
-          <div className="bg-gradient-to-r from-[#1B3A5C] to-[#162e49] text-white p-4 flex justify-between items-center">
+          <div className="bg-gradient-to-r from-hero to-primary text-white p-4 flex justify-between items-center">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#F59E0B] flex items-center justify-center font-bold text-[#1B3A5C] text-lg">
+              <div className="w-10 h-10 rounded-full bg-brand-gold flex items-center justify-center font-bold text-foreground text-lg">
                 TBA
               </div>
               <div>
                 <p className="font-semibold text-sm">Ask Benedicta</p>
-                <p className="text-xs text-gray-300">Online • Powered by AI</p>
+                <p className="text-xs text-white/70">Online • Powered by AI</p>
               </div>
             </div>
             <button
@@ -164,14 +164,14 @@ export default function ChatAssistant() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 bg-[#FAF7F2] space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 bg-muted space-y-4">
             {messages.length === 1 && (
               <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-top-2">
                 {SUGGESTED_QUESTIONS.map((question) => (
                   <button
                     key={question}
                     onClick={() => handleSend(question)}
-                    className="text-xs bg-white border border-[#8B5E3C]/20 px-3 py-2 rounded-full hover:bg-[#8B5E3C]/5 hover:border-[#8B5E3C]/40 transition shadow-sm"
+                    className="text-xs bg-card border border-primary/20 px-3 py-2 rounded-full hover:bg-primary/5 hover:border-primary/40 transition shadow-sm"
                   >
                     {question}
                   </button>
@@ -187,16 +187,16 @@ export default function ChatAssistant() {
                 <div
                   className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm shadow-sm ${
                     msg.role === "user"
-                      ? "bg-[#1B3A5C] text-white rounded-br-none"
-                      : "bg-white border border-[#8B5E3C]/10 text-gray-800 rounded-bl-none"
+                      ? "bg-primary text-primary-foreground rounded-br-none"
+                      : "bg-card border border-primary/10 text-foreground rounded-bl-none"
                   }`}
                 >
-                  <div className="prose prose-sm max-w-none prose-a:text-[#F59E0B]">
+                  <div className="prose prose-sm max-w-none prose-a:text-brand-gold">
                     <ReactMarkdown>{msg.content}</ReactMarkdown>
                   </div>
                   <p
                     className={`text-[10px] mt-2 ${
-                      msg.role === "user" ? "text-gray-300" : "text-[#8B5E3C]/50"
+                      msg.role === "user" ? "text-primary-foreground/70" : "text-primary/50"
                     }`}
                   >
                     {formatTime(msg.timestamp)}
@@ -207,8 +207,8 @@ export default function ChatAssistant() {
 
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-white border border-[#8B5E3C]/10 px-4 py-3 rounded-2xl">
-                  <div className="flex gap-1 text-[#1B3A5C]">
+                <div className="bg-card border border-primary/10 px-4 py-3 rounded-2xl">
+                  <div className="flex gap-1 text-foreground">
                     <span className="animate-bounce">•</span>
                     <span className="animate-bounce" style={{ animationDelay: "0.1s" }}>•</span>
                     <span className="animate-bounce" style={{ animationDelay: "0.2s" }}>•</span>
@@ -226,7 +226,7 @@ export default function ChatAssistant() {
               e.preventDefault();
               handleSend();
             }}
-            className="p-3 border-t border-[#8B5E3C]/10 bg-white flex gap-2"
+            className="p-3 border-t border-primary/10 bg-card flex gap-2"
           >
             <input
               type="text"
@@ -234,12 +234,12 @@ export default function ChatAssistant() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask a question..."
               disabled={loading}
-              className="flex-1 border border-[#8B5E3C]/20 rounded-xl px-4 py-2 text-sm outline-none focus:border-[#1B3A5C] focus:ring-1 focus:ring-[#1B3A5C]/20 bg-[#FAF7F2]"
+              className="flex-1 border border-primary/20 rounded-xl px-4 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-ring/20 bg-muted"
             />
             <button
               type="submit"
               disabled={!input.trim() || loading}
-              className="bg-[#1B3A5C] text-white px-4 rounded-xl hover:bg-[#162e49] disabled:opacity-50 transition-colors"
+              className="bg-primary text-primary-foreground px-4 rounded-xl hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               <Send className="w-4 h-4" />
             </button>

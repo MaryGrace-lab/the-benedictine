@@ -383,14 +383,14 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-8">
+    <div className="min-h-screen bg-muted p-4 md:p-8">
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[#3D1902]">Edit Results</h1>
+            <h1 className="text-2xl font-bold text-foreground">Edit Results</h1>
             {isDirty && (
-              <p className="text-xs text-amber-600 mt-1">
+              <p className="text-xs text-warning-foreground dark:text-warning mt-1">
                 You have unsaved changes
               </p>
             )}
@@ -399,15 +399,15 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
         </div>
 
         {/* Selection controls */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-          <h2 className="text-md font-semibold text-[#3D1902] mb-4">
+        <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+          <h2 className="text-md font-semibold text-foreground mb-4">
             Select Student & Session
           </h2>
           <div className="grid md:grid-cols-3 gap-4">
             <div>
               <label
                 htmlFor="edit-student-select"
-                className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                className="block text-xs font-medium text-primary mb-1"
               >
                 Student *
               </label>
@@ -435,7 +435,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
             <div>
               <label
                 htmlFor="edit-session-select"
-                className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                className="block text-xs font-medium text-primary mb-1"
               >
                 Session *
               </label>
@@ -464,7 +464,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
               <button
                 onClick={loadResults}
                 disabled={!selectedStudent || !selectedSession || loading}
-                className="w-full py-2.5 bg-[#8B5E3C] text-white rounded-lg font-semibold hover:bg-[#6B3F2C] disabled:opacity-50 transition-all"
+                className="w-full py-2.5 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
               >
                 {loading ? "Loading..." : "Load Results"}
               </button>
@@ -472,11 +472,11 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
           </div>
 
           {loadError && (
-            <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 flex items-center justify-between">
+            <div className="mt-4 p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-sm text-destructive flex items-center justify-between">
               <span>{loadError}</span>
               <button
                 onClick={loadResults}
-                className="ml-4 underline text-red-700 hover:text-red-900"
+                className="ml-4 underline text-destructive hover:text-destructive"
               >
                 Retry
               </button>
@@ -484,9 +484,9 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
           )}
 
           {noResultsMessage && (
-            <div className="mt-4 p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800 text-center">
+            <div className="mt-4 p-4 rounded-lg bg-warning/15 border border-warning/40 text-sm text-warning-foreground dark:text-warning text-center">
               <p>{noResultsMessage}</p>
-              <p className="mt-2 text-xs text-amber-600">
+              <p className="mt-2 text-xs text-warning-foreground dark:text-warning">
                 Select a different student or session, or upload results first.
               </p>
             </div>
@@ -496,17 +496,17 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
         {loaded && (
           <>
             {/* Subject Scores */}
-            <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm overflow-hidden mb-6">
+            <div className="bg-card rounded-2xl border border-primary/10 shadow-sm overflow-hidden mb-6">
               <div className="p-6 border-b">
-                <h2 className="text-md font-semibold text-[#3D1902]">Subject Scores</h2>
-                <p className="text-xs text-[#8B5E3C]/60">
+                <h2 className="text-md font-semibold text-foreground">Subject Scores</h2>
+                <p className="text-xs text-primary/60">
                   {studentName} – {sessionLabel}
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" aria-label="Edit Subject Scores">
                   <thead>
-                    <tr className="bg-[#FAF7F2] text-xs font-semibold text-[#8B5E3C] border-b">
+                    <tr className="bg-muted text-xs font-semibold text-primary border-b">
                       <th className="p-3 text-left">Subject</th>
                       <th className="p-3 text-center">1st Test (20)</th>
                       <th className="p-3 text-center">2nd Test (20)</th>
@@ -525,8 +525,8 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                           ? score.firstTest + score.secondTest + score.exam
                           : "—";
                       return (
-                        <tr key={subject.id} className="hover:bg-[#FAF7F2]/50">
-                          <td className="p-3 font-medium text-[#3D1902]">
+                        <tr key={subject.id} className="hover:bg-muted/50">
+                          <td className="p-3 font-medium text-foreground">
                             {subject.name}
                           </td>
                           <td className="p-3 text-center">
@@ -568,7 +568,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                               className="w-16 p-1.5 border rounded text-center"
                             />
                           </td>
-                          <td className="p-3 text-center font-bold text-[#3D1902]">
+                          <td className="p-3 text-center font-bold text-foreground">
                             {total}
                           </td>
                         </tr>
@@ -580,8 +580,8 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
             </div>
 
             {/* Social Behaviour */}
-            <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-              <h2 className="text-md font-semibold text-[#3D1902] mb-4">
+            <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+              <h2 className="text-md font-semibold text-foreground mb-4">
                 Social Behaviour
               </h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -589,7 +589,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                   <div key={trait.key}>
                     <label
                       htmlFor={`edit-${trait.key}`}
-                      className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                      className="block text-xs font-medium text-primary mb-1"
                     >
                       {trait.label}
                     </label>
@@ -618,8 +618,8 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
             </div>
 
             {/* Attendance */}
-            <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-              <h2 className="text-md font-semibold text-[#3D1902] mb-4">
+            <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+              <h2 className="text-md font-semibold text-foreground mb-4">
                 Attendance
               </h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -627,7 +627,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                   <div key={item.key}>
                     <label
                       htmlFor={`edit-${item.key}`}
-                      className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                      className="block text-xs font-medium text-primary mb-1"
                     >
                       {item.label}
                     </label>
@@ -645,7 +645,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-attendance-remark"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Remark
                   </label>
@@ -663,15 +663,15 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
             </div>
 
             {/* Summary & Comments */}
-            <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-6">
-              <h2 className="text-md font-semibold text-[#3D1902] mb-4">
+            <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm mb-6">
+              <h2 className="text-md font-semibold text-foreground mb-4">
                 Summary &amp; Comments
               </h2>
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <label
                     htmlFor="edit-noInClass"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Number in Class
                   </label>
@@ -694,7 +694,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-evaluation"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Evaluation
                   </label>
@@ -721,7 +721,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div className="md:col-span-2">
                   <label
                     htmlFor="edit-classTeacherComment"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Class Teacher&apos;s Comment
                   </label>
@@ -743,7 +743,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-nextTermFees"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Next Term Fees
                   </label>
@@ -764,7 +764,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-outstandingFees"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Outstanding Fees
                   </label>
@@ -785,7 +785,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-nextTermBegins"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Next Term Begins
                   </label>
@@ -806,7 +806,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-books"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Books
                   </label>
@@ -827,7 +827,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div className="md:col-span-2">
                   <label
                     htmlFor="edit-headTeacherComment"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Head Teacher&apos;s Comment
                   </label>
@@ -849,7 +849,7 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
                 <div>
                   <label
                     htmlFor="edit-parentName"
-                    className="block text-xs font-medium text-[#8B5E3C] mb-1"
+                    className="block text-xs font-medium text-primary mb-1"
                   >
                     Parent/Guardian Name
                   </label>
@@ -875,14 +875,14 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 py-3.5 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] disabled:opacity-50 transition-all"
+                className="flex-1 py-3.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 disabled:opacity-50 transition-all"
               >
                 {saving ? "Saving Changes..." : "Save Changes"}
               </button>
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="flex-1 py-3.5 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 disabled:opacity-50 transition-all"
+                className="flex-1 py-3.5 bg-destructive text-white rounded-xl font-semibold hover:bg-destructive disabled:opacity-50 transition-all"
               >
                 {deleting ? "Deleting..." : "Delete Results"}
               </button>

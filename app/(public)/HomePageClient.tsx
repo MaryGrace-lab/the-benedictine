@@ -49,7 +49,7 @@ export default function HomePageClient({
       <InstallPrompt />
       <Toaster position="top-center" />
 
-      <main className="flex-1 overflow-x-hidden" id="main-content">
+      <div className="flex-1 overflow-x-hidden">
         <AnnouncementBar
           text="Admissions are now open for the 2026/2027 academic year."
           linkText="Details"
@@ -68,8 +68,8 @@ export default function HomePageClient({
         <GallerySection images={galleryImages} />
 
         {testimonials.length > 0 && (
-          <section className="py-16 bg-[#270f01]">
-            <div className="container mx-auto px-4">
+          <section className="py-16 bg-hero">
+            <div className="content-container">
               <h2 className="text-3xl font-display font-bold text-white text-center mb-12">
                 What People Say
               </h2>
@@ -79,7 +79,7 @@ export default function HomePageClient({
         )}
 
         <CTASection />
-      </main>
+      </div>
     </>
   );
 }

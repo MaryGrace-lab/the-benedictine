@@ -1,6 +1,13 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Search } from "lucide-react";
 
 const statusOptions = [
@@ -55,40 +62,42 @@ export default function AdmissionFilters({
   onClassChange,
 }: FiltersProps) {
   return (
-    <div className="flex flex-wrap gap-3">
-      <div className="relative flex-1 min-w-[200px]">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B5E3C]/40" />
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          type="search"
+          aria-label="Search applications"
           placeholder="Search by name, email, reg number..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-9 bg-white border-[#8B5E3C]/10 rounded-xl focus:border-[#8B5E3C] focus:ring-[#8B5E3C]/20"
+          className="pl-9"
         />
       </div>
-      <select
-        value={status}
-        onChange={(e) => onStatusChange(e.target.value)}
-        title="Filter by status"
-        className="rounded-xl border border-[#8B5E3C]/10 bg-white px-4 py-2.5 text-sm text-[#3D1902] focus:border-[#8B5E3C] focus:outline-none focus:ring-1 focus:ring-[#8B5E3C]"
-      >
-        {statusOptions.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-      <select
-        value={classFilter}
-        onChange={(e) => onClassChange(e.target.value)}
-        title="Filter by class"
-        className="rounded-xl border border-[#8B5E3C]/10 bg-white px-4 py-2.5 text-sm text-[#3D1902] focus:border-[#8B5E3C] focus:outline-none focus:ring-1 focus:ring-[#8B5E3C]"
-      >
-        {classOptions.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      <Select value={status} onValueChange={onStatusChange}>
+        <SelectTrigger aria-label="Filter by status" className="w-full sm:w-48">
+          <SelectValue placeholder="All Status" />
+        </SelectTrigger>
+        <SelectContent>
+          {statusOptions.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={classFilter} onValueChange={onClassChange}>
+        <SelectTrigger aria-label="Filter by class" className="w-full sm:w-44">
+          <SelectValue placeholder="All Classes" />
+        </SelectTrigger>
+        <SelectContent>
+          {classOptions.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

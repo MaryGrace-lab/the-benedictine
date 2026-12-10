@@ -65,7 +65,7 @@ export default function GalleryLightbox({
               setCurrentIndex(index);
               setOpen(true);
             }}
-            className={`relative ${aspectRatioClass} w-full overflow-hidden rounded-xl bg-stone-100 group transition-all hover:scale-[1.02] hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#eab308] focus:ring-offset-2`}
+            className={`relative ${aspectRatioClass} w-full overflow-hidden rounded-xl bg-muted group transition-all hover:scale-[1.02] hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-brand-gold focus:ring-offset-2`}
           >
             <Image
               src={image.src}

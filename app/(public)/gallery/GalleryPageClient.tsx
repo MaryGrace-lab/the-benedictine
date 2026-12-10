@@ -30,8 +30,8 @@ function FilterBar({
           onClick={() => setFilter(cat)}
           className={`px-6 py-2 rounded-full text-sm font-bold transition-all duration-300 ${
             filter === cat
-              ? 'bg-[#eab308] text-black shadow-lg shadow-yellow-500/20'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              ? 'bg-brand-gold text-brand-gold-foreground shadow-lg shadow-primary/20'
+              : 'bg-muted text-muted-foreground hover:bg-muted'
           }`}
         >
           {cat}
@@ -67,7 +67,7 @@ function GalleryCard({
       role="button"
       aria-label={`View ${image.title}`}
     >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gray-100 shadow-md">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted shadow-md">
         <Image
           src={image.src}
           alt={image.title}
@@ -78,7 +78,7 @@ function GalleryCard({
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[#eab308] text-xs font-bold uppercase tracking-widest mb-1">
+              <p className="text-brand-gold text-xs font-bold uppercase tracking-widest mb-1">
                 {image.category}
               </p>
               <h3 className="text-white font-bold text-lg">{image.title}</h3>
@@ -188,7 +188,7 @@ export default function GalleryPageClient() {
       : galleryImages.filter((img) => img.category === filter);
 
   return (
-    <main className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background">
       {/* Hero */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -199,7 +199,7 @@ export default function GalleryPageClient() {
       </motion.div>
 
       <section className="py-16">
-        <div className="container mx-auto px-4">
+        <div className="content-container">
           <FilterBar filter={filter} setFilter={setFilter} />
           <GalleryGrid images={filteredImages} onSelect={setSelectedImage} />
         </div>
@@ -209,6 +209,6 @@ export default function GalleryPageClient() {
         selectedImage={selectedImage}
         onClose={() => setSelectedImage(null)}
       />
-    </main>
+    </div>
   );
 }

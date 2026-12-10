@@ -71,10 +71,10 @@ export default function StepReview() {
 
   return (
     <div>
-      <h2 className="mb-2 text-xl font-bold text-[#1B3A5C]">
+      <h2 className="mb-2 text-xl font-bold text-foreground">
         Review Your Application
       </h2>
-      <p className="mb-6 text-sm text-gray-500">
+      <p className="mb-6 text-sm text-muted-foreground">
         Please review all information before submitting. You can go back to any
         section to make changes.
       </p>
@@ -86,8 +86,8 @@ export default function StepReview() {
             <Card key={section.title}>
               <CardContent className="p-5">
                 <div className="mb-3 flex items-center gap-2">
-                  <Icon className="h-5 w-5 text-amber-500" />
-                  <h3 className="font-semibold text-[#1B3A5C]">
+                  <Icon className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold text-foreground">
                     {section.title}
                   </h3>
                 </div>
@@ -95,10 +95,10 @@ export default function StepReview() {
                   {section.fields.map((field) => (
                     <div
                       key={field.label}
-                      className="flex justify-between rounded bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800"
+                      className="flex justify-between rounded bg-muted px-3 py-2 text-sm"
                     >
-                      <span className="text-gray-500">{field.label}</span>
-                      <span className="font-medium text-gray-800 dark:text-gray-200">
+                      <span className="text-muted-foreground">{field.label}</span>
+                      <span className="font-medium text-foreground">
                         {field.value}
                       </span>
                     </div>
@@ -113,8 +113,8 @@ export default function StepReview() {
         <Card>
           <CardContent className="p-5">
             <div className="mb-3 flex items-center gap-2">
-              <FileText className="h-5 w-5 text-amber-500" />
-              <h3 className="font-semibold text-[#1B3A5C]">
+              <FileText className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold text-foreground">
                 Uploaded Documents
               </h3>
             </div>

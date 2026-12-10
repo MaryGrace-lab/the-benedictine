@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertTriangle, RefreshCw, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 
 export default function PortalError({
@@ -33,22 +34,14 @@ export default function PortalError({
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
-          <button
-            type="button"
-            onClick={() => reset()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
-          >
-            <RefreshCw className="h-4 w-4" />
+          <Button type="button" onClick={() => reset()}>
+            <RefreshCw />
             Retry
-          </button>
-          <button
-            type="button"
-            onClick={() => router.refresh()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-4 py-2.5 text-sm font-semibold text-secondary-foreground hover:bg-accent transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="outline" onClick={() => router.refresh()}>
+            <ArrowLeft />
             Refresh
-          </button>
+          </Button>
         </div>
       </div>
     </div>

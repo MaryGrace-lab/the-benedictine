@@ -10,52 +10,10 @@
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
+import { SUBJECT_CATALOGUE } from "../lib/subjects";
 import { generateInitialStudentPassword, getPlaintextStudentPassword } from "../lib/auth";
 
-const JSS_SUBJECTS = [
-  "English Language",
-  "Mathematics",
-  "Social Studies",
-  "Christian Religious Studies",
-  "Quantitative Reasoning",
-  "Verbal Reasoning",
-  "Creative/ Fine Art",
-  "Handwriting",
-  "Agric. Science",
-  "Music",
-  "Basic Science",
-  "Health Education",
-  "Catholic Doctrine",
-  "Civic Education",
-  "Home Economics",
-  "Computer",
-  "Pre-Vocational Studies",
-  "Literature in English",
-];
-
-// SSS Subjects by stream
-const SSS_SUBJECTS: { name: string; stream: string }[] = [
-  // All streams
-  { name: "English Language", stream: "ALL" },
-  { name: "Mathematics", stream: "ALL" },
-  { name: "Christian Religious Studies", stream: "ALL" },
-  { name: "Computer", stream: "ALL" },
-  { name: "Civic Education", stream: "ALL" },
-  { name: "Economics", stream: "ALL" },
-  { name: "Marketing", stream: "ALL" },
-  // Science only
-  { name: "Physics", stream: "SCIENCE" },
-  { name: "Chemistry", stream: "SCIENCE" },
-  { name: "Biology", stream: "SCIENCE" },
-  { name: "Agricultural Science", stream: "SCIENCE" },
-  // Art only
-  { name: "Literature in English", stream: "ART" },
-  { name: "Government", stream: "ART" },
-  // Commercial only
-  { name: "Commerce", stream: "COMMERCIAL" },
-  { name: "Financial Accounting", stream: "COMMERCIAL" },
-];
-
+// Subject catalogue lives in lib/subjects.ts (JSS, SSS 1, SSS 2–3 Art/Science)
 async function seedAdmin() {
   console.log("Creating default admin user...");
   const adminEmail =
@@ -80,23 +38,14 @@ async function seedAdmin() {
 }
 
 async function seedSubjects() {
-  // JSS Subjects
-  console.log("📚 Seeding JSS subjects (18)...");
-  for (const name of JSS_SUBJECTS) {
-    await prisma.subject.create({
-      data: { name, level: "JSS", stream: null } as any,
-    });
+  console.log(`📚 Seeding subject catalogue (${SUBJECT_CATALOGUE.length})...`);
+  for (const { name, level, stream } of SUBJECT_CATALOGUE) {
+    const existing = await prisma.subject.findFirst({ where: { name, level, stream } });
+    if (!existing) {
+      await prisma.subject.create({ data: { name, level, stream } });
+    }
   }
-  console.log("   ✅ JSS subjects done\n");
-
-  // SSS Subjects
-  console.log("📚 Seeding SSS subjects (15)...");
-  for (const { name, stream } of SSS_SUBJECTS) {
-    await prisma.subject.create({
-      data: { name, level: "SSS", stream } as any,
-    });
-  }
-  console.log("   ✅ SSS subjects done\n");
+  console.log("   ✅ Subjects done\n");
 }
 
 async function seedSession() {

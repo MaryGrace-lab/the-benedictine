@@ -10,6 +10,7 @@ import {
   teacherCanEditHomeroomFields,
   getTeacherAllowedSubjectIds,
 } from "@/lib/teacher-auth";
+import { selectSubjectsForClass, subjectWhereForClass } from "@/lib/subjects";
 
 export async function GET(req: Request) {
   try {
@@ -58,15 +59,9 @@ export async function GET(req: Request) {
     }
 
     // Determine valid subjects for this student's level and stream
-    const level = student.class.toUpperCase().startsWith("SSS") ? "SSS" : "JSS";
-    const stream = student.studentType || undefined;
+    const subjectWhere = subjectWhereForClass(student.class, student.studentType);
 
-    const subjectWhere: Record<string, unknown> = { level };
-    if (stream && level === "SSS") {
-      subjectWhere.OR = [{ stream }, { stream: "ALL" }];
-    }
-
-    const [results, socialBehaviour, attendance, resultSummary, allSubjects] =
+    const [results, socialBehaviour, attendance, resultSummary, rawSubjects] =
       await Promise.all([
         prisma.result.findMany({
           where: { studentId: student.id, sessionId },
@@ -87,6 +82,8 @@ export async function GET(req: Request) {
           orderBy: { name: "asc" },
         }),
       ]);
+
+    const allSubjects = selectSubjectsForClass(rawSubjects, student.class);
 
     const allowedSubjectIds = isAdmin
       ? null

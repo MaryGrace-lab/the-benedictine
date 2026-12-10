@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 
 const AboutPage = () => {
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <HeroSection />
       <HistorySection />
       <MissionVisionSection />
       <CoreValuesSection />
-    </main>
+    </div>
   );
 };
 

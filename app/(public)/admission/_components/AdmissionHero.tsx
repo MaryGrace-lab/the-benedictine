@@ -7,13 +7,13 @@ import Link from "next/link";
 
 export default function AdmissionHero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-[#1B3A5C] via-[#1F4D7B] to-[#0D2B45] text-white">
+    <section className="relative overflow-hidden bg-hero text-hero-foreground">
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#ffffff33_1px,transparent_1px)] bg-[size:40px_40px]" />
       </div>
 
-      <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+      <div className="content-container relative py-20 lg:py-28">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -31,44 +31,41 @@ export default function AdmissionHero() {
 
           <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
             Join{" "}
-            <span className="bg-gradient-to-r from-amber-300 to-amber-500 bg-clip-text text-transparent">
+            <span className="text-brand-gold">
               The Benedictine Academy
             </span>
           </h1>
 
-          <p className="mt-6 text-lg leading-relaxed text-white/80 sm:text-xl">
+          <p className="mt-6 text-lg leading-relaxed text-hero-foreground/80 sm:text-xl">
             Begin your child&apos;s journey of academic excellence and character
             formation. Applications are now open for Pre-Nursery, Nursery, Primary, and
             Secondary School.
           </p>
 
           <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Link href="/admission/apply">
-              <Button
-                size="lg"
-                className="group bg-amber-500 text-[#1B3A5C] hover:bg-amber-400"
-              >
+            <Button
+              asChild
+              size="lg"
+              className="group bg-brand-gold font-semibold text-brand-gold-foreground hover:bg-brand-gold/90"
+            >
+              <Link href="/admission/apply">
                 Start Application
-                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Button>
-            </Link>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </Button>
 
-            <Link href="#contact">
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-white/30 text-white hover:bg-white/10"
-              >
-                <Phone className="mr-2 h-4 w-4" />
+            <Button asChild size="lg" variant="inverse">
+              <Link href="#contact">
+                <Phone className="h-4 w-4" />
                 Contact Admissions
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
 
           <div className="mt-5">
             <Link
               href="/admission/track"
-              className="inline-flex items-center text-sm text-white/70 transition-colors hover:text-white"
+              className="inline-flex items-center text-sm text-hero-foreground/70 transition-colors hover:text-hero-foreground"
             >
               <Search className="mr-1 h-4 w-4" />
               Already applied? Track your application
@@ -87,7 +84,7 @@ export default function AdmissionHero() {
         >
           <path
             d="M0 60V30C240 0 480 0 720 30C960 60 1200 60 1440 30V60H0Z" 
-            className="fill-white dark:fill-gray-950"
+            className="fill-background"
           />
         </svg>
       </div>

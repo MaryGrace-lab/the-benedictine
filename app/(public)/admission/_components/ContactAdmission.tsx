@@ -8,7 +8,7 @@ import Link from "next/link";
 
 export default function ContactAdmission() {
   return (
-    <section id="contact" className="bg-white py-20 dark:bg-gray-950">
+    <section id="contact" className="bg-background py-20">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -16,10 +16,10 @@ export default function ContactAdmission() {
           viewport={{ once: true }}
           className="mx-auto max-w-2xl text-center"
         >
-          <h2 className="text-3xl font-bold tracking-tight text-[#1B3A5C] sm:text-4xl">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Contact Admissions
           </h2>
-          <p className="mt-4 text-lg text-gray-600">
+          <p className="mt-4 text-lg text-muted-foreground">
             Have questions? Our admission team is here to help you through the
             process.
           </p>
@@ -55,12 +55,12 @@ export default function ContactAdmission() {
           ].map((item) => (
             <Card key={item.title} className="h-full">
               <CardContent className="flex flex-col items-center p-5 text-center">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
-                  <item.icon className="h-5 w-5 text-amber-600" />
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <item.icon className="h-5 w-5 text-primary" />
                 </div>
-                <h3 className="font-semibold text-[#1B3A5C]">{item.title}</h3>
-                <p className="break-all text-sm text-gray-700">{item.info}</p>
-                <p className="mt-1 text-xs text-gray-500">{item.sub}</p>
+                <h3 className="font-semibold text-foreground">{item.title}</h3>
+                <p className="break-all text-sm text-foreground/80">{item.info}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{item.sub}</p>
               </CardContent>
             </Card>
           ))}
@@ -73,15 +73,15 @@ export default function ContactAdmission() {
           viewport={{ once: true }}
           className="mt-10 text-center"
         >
-          <p className="mb-4 text-sm text-gray-500">
+          <p className="mb-4 text-sm text-muted-foreground">
             For detailed inquiries, visit our full contact page.
           </p>
-          <Link href="/contact">
-            <Button className="bg-[#1B3A5C] hover:bg-[#1F4D7B]">
+          <Button asChild>
+            <Link href="/contact">
               Go to Contact Page
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </Link>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         </motion.div>
       </div>
     </section>
