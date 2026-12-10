@@ -14,12 +14,18 @@ This version has breaking changes — APIs, conventions, and file structure may 
   - Avoid giant interactive `prisma.$transaction(...)` blocks containing hundreds of sequential queries (which can time out or abort on PgBouncer). Isolate per-student units and batch/parallelize small bounded writes.
   - Never create blank `Result` rows when `firstTest`, `secondTest`, and `exam` are all `null`. Delete cleared rows instead of persisting `null` ghosts.
 - **Authentication**: Custom `jose` HS256 JWT cookies (`admin-token`, `teacher-token`, `student-token`, plus 30m `results-unlock`). Do not introduce `better-auth`.
-- **Canonical Branching**: Active production deployment tracks `production-ready`. Feature work (like `feat/portal-reforms`) branches from `production-ready`.
-- **Public Pages Scope**: Keep public marketing pages (`app/(public)/*`) intact unless explicitly asked to modify them.
+- **Canonical Branching**: `main` is the default and active production branch (`origin/HEAD -> origin/main`). Feature work (such as `feat/portal-reforms`) branches from and merges into `main`.
+- **Server-First Rendering & Skeletons**:
+  - Keep root layout (`app/layout.tsx`), `app/(public)/layout.tsx`, `StructuredData.tsx`, `Footer.tsx`, and static pages as Server Components. Never wrap `PortalShell` in a root `framer-motion` page transition.
+  - Auth DB helpers in `lib/teacher-auth.ts` (`getAuthenticatedAdmin`, `getAuthenticatedTeacher`, `getAuthenticatedStudent`) are wrapped in `React.cache()` to deduplicate layout + page checks per request.
+  - Place exact shape-matching `loading.tsx` skeletons inside each `(dashboard)` route segment (sourced from `components/portals/skeletons.tsx`), never above `PortalShell`.
+  - Dynamically split heavy client-only libraries (`recharts`, `papaparse`, `yet-another-react-lightbox`, `ChatAssistant`).
+- **School Info & Metadata**: Canonical address, phone, email, and hours live in `lib/school-info.ts`. Subpage `metadata.title` exports must omit the `| The Benedictine Academy` suffix because `app/layout.tsx` applies `template: "%s | The Benedictine Academy"`.
 
 ## 2. Design System, Light/Dark Theme & `shadcn/ui`
 - **Single Source of Truth (`app/globals.css`)**:
   - `:root` (Light) and `.dark` (Dark) define Benedictine Academy's semantic OKLCH tokens derived from the school palette: Warm Parchment (`#FAF7F2`), Deep Espresso (`#3D1902` / `#270F01`), Warm Cognac (`#8B5E3C`), and Benedictine Gold (`#D4AF37`).
+  - **Typography**: `Cormorant Garamond` (`--font-display` / `--font-heading`) for editorial headings and report card mastheads; `Inter` (`--font-sans`) for body copy and portal interfaces with `tabular-nums` on numeric metrics and scores.
   - **Never** hardcode raw hex colors or `slate-*` / `gray-*` utilities inside portal pages or components. Always use semantic tokens (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `text-primary-foreground`, `border-border`, `text-destructive`, `bg-success`, `bg-warning`).
   - Theme switching is handled via `next-themes` (`defaultTheme="system"`, `enableSystem`, `attribute="class"`, `disableTransitionOnChange`).
   - Report cards (`.report-card-surface`) enforce `color-scheme: only light` with paper-white backgrounds and print cleanly in Light mode regardless of the active portal theme.
