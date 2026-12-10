@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import type { HomeStat } from '@/app/(public)/_data/homepage';
 import CountUp from './CountUp';
 import { fadeUp, ICON_MAP } from '@/lib/constants';
@@ -39,9 +39,10 @@ export default function HeroSection({ stats, shouldReduceMotion }: HeroSectionPr
             <motion.span
               variants={fadeUp}
               custom={0}
-              className="inline-block px-4 py-1.5 rounded-full bg-primary/20 text-white text-sm font-semibold mb-6 border border-white/20 backdrop-blur-md"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/20 text-white text-sm font-semibold mb-6 border border-white/20 backdrop-blur-md"
             >
-              📚 Admissions Open for 2026/2027 Session
+              <BookOpen className="w-4 h-4 text-[#eab308] shrink-0" aria-hidden="true" />
+              <span>Admissions Open for 2026/2027 Session</span>
             </motion.span>
 
             <motion.h1

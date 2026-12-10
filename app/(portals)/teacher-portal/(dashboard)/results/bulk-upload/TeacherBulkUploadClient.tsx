@@ -345,7 +345,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
               }}
               className="w-full py-3 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] transition-all"
             >
-              📝 Upload Another Class
+              Upload Another Class
             </button>
             <button
               onClick={() => router.push("/teacher-portal/dashboard")}
@@ -377,7 +377,7 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[#3D1902]">📊 Bulk Upload Results</h1>
+            <h1 className="text-2xl font-bold text-[#3D1902]">Bulk Upload Results</h1>
             <p className="text-xs text-[#8B5E3C]/60 mt-1">
               Class: {className} • {students.length} student{students.length !== 1 ? "s" : ""}
             </p>

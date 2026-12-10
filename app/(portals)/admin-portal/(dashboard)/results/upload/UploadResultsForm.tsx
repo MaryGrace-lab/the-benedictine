@@ -361,7 +361,7 @@ export default function UploadResultsForm({ initialStudents, initialSessions }: 
               onClick={handleAddAnother}
               className="w-full py-3 bg-[#270f01] text-white rounded-xl font-semibold hover:bg-[#3d1902] transition-all"
             >
-              📝 Add Another Student Record
+              Add Another Student Record
             </button>
             <button
               onClick={() => router.push("/admin-portal/dashboard")}

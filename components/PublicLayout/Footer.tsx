@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ShieldCheck, User, GraduationCap } from "lucide-react";
+import { ShieldCheck, User, GraduationCap, MapPin, Phone, Mail } from "lucide-react";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -90,19 +90,19 @@ export default function Footer() {
               <h4 className="text-white font-bold text-[11px] uppercase tracking-widest mb-4">
                 Contact Details
               </h4>
-              <ul className="space-y-2 text-[13px]">
-                <li className="flex gap-2">
-                  <span className="text-orange-500">📍</span>
+              <ul className="space-y-2.5 text-[13px]">
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>37, Old Mechanic Road, Off Siluko Road, Benin City, Edo State, Nigeria.</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-orange-500">📞</span>
+                <li className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true" />
                   <a href="tel:+2347059443788" className="hover:text-white transition-colors">
                     +234 705 944 3788
                   </a>
                 </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-orange-500">✉️</span>
+                <li className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true" />
                   <a
                     href="mailto:thebenedictineacademy@gmail.com"
                     className="hover:text-white transition-colors text-[12px]"
@@ -157,9 +157,10 @@ export default function Footer() {
               href="https://wa.me/2348109421176"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
             >
-              📞 +234 810 942 1176
+              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>+234 810 942 1176</span>
             </a>
           </div>
         </div>

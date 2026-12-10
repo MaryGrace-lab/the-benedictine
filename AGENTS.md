@@ -27,7 +27,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   - `components/ui/` is reserved strictly for genuine Radix-backed `shadcn/ui` primitives (`button`, `card`, `badge`, `input`, `label`, `textarea`, `select`, `table`, `tabs`, `dialog`, `alert-dialog`, `sheet`, `dropdown-menu`, `checkbox`, `switch`, `separator`, `skeleton`, `sonner`, `tooltip`, `progress`, `avatar`).
   - Portal/domain components (`PortalShell`, `ThemeToggle`, `ChangePasswordForm`, `DeleteConfirmModal`, `EditStudentModal`, `StudentCard`, `ReportCardView`, `LogoutButton`, etc.) live under `components/portals/` (or legacy paths re-exporting them if needed for public pages).
   - Never use `window.confirm()`, `window.alert()`, or hand-rolled backdrop modals — use `shadcn` `AlertDialog` and `Dialog`.
-  - Use `lucide-react` icons consistently across all portals — **no raw emojis** in portal UI buttons, headings, or labels.
+  - Use `lucide-react` icons consistently across the entire project (public pages and portals) — **no raw emojis** in UI buttons, headings, contact details, cards, or labels.
   - Mount `<Toaster />` (`sonner`) **once** in `app/layout.tsx` — never mount per-page toasters.
 
 ## 3. Data Freshness & Cache Revalidation

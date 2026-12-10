@@ -388,10 +388,10 @@ export default function EditResultsForm({ initialStudents, initialSessions }: Pr
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[#3D1902]">✏️ Edit Results</h1>
+            <h1 className="text-2xl font-bold text-[#3D1902]">Edit Results</h1>
             {isDirty && (
               <p className="text-xs text-amber-600 mt-1">
-                ⚠️ You have unsaved changes
+                You have unsaved changes
               </p>
             )}
           </div>

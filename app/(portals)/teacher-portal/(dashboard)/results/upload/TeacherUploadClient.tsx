@@ -337,7 +337,7 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
               }}
               className="w-full py-3 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] transition-all"
             >
-              📝 Add Another Student
+              Add Another Student
             </button>
             <button
               onClick={() => router.push("/teacher-portal/dashboard")}
@@ -357,7 +357,7 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-[#3D1902]">📝 Upload Student Results</h1>
+          <h1 className="text-2xl font-bold text-[#3D1902]">Upload Student Results</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">

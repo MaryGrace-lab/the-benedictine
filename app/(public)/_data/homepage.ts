@@ -33,10 +33,12 @@ export const homeAnnouncements: HomeAnnouncement[] = [
 ];
 
 // ---------- Highlights ----------
+export type HighlightIconKey = 'graduationCap' | 'building' | 'star' | 'trophy';
+
 export interface HomeHighlight {
   title: string;
   description: string;
-  icon: string;   // emoji or text, not a component
+  icon: HighlightIconKey;
 }
 
 export const homeHighlights: HomeHighlight[] = [
@@ -44,25 +46,25 @@ export const homeHighlights: HomeHighlight[] = [
     title: 'Academic Excellence',
     description:
       'Maintaining a legacy of distinction with a consistent 90% pass rate in external examinations.',
-    icon: '🎓',
+    icon: 'graduationCap',
   },
   {
     title: 'Modern Facilities',
     description:
       'Advanced ICT and science labs, music and martial arts studios, and comprehensive athletic grounds.',
-    icon: '🏫',
+    icon: 'building',
   },
   {
     title: 'Character Formation',
     description:
       'Cultivating leaders through discipline, integrity, and a commitment to community service.',
-    icon: '⭐',
+    icon: 'star',
   },
   {
     title: 'Sports & Arts',
     description:
       'Thriving in competitive athletics, creative arts, and eloquent discourse through our debate programs.',
-    icon: '⚽',
+    icon: 'trophy',
   },
 ];
 

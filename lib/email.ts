@@ -154,14 +154,14 @@ export function statusUpdateEmail(data: {
   if (data.status === "ACCEPTED" || data.status === "ADMITTED") {
     paymentSection = `
       <div style="background: #FFF9E6; border: 1px solid #F5D300; border-radius: 8px; padding: 16px; margin: 20px 0;">
-        <p style="margin: 0 0 8px; font-weight: 700; color: #1B3A5C;">🎉 Next Step: Complete Admission</p>
+        <p style="margin: 0 0 8px; font-weight: 700; color: #1B3A5C;">Next Step: Complete Admission</p>
         <p style="margin: 0 0 12px; color: #333;">
           To secure your child's place, please pay the required school fees and send the payment receipt to our official WhatsApp number:
         </p>
         <p style="font-size: 18px; font-weight: 700; text-align: center; margin: 12px 0;">
           <a href="https://wa.me/${WHATSAPP_NUMBER}?text=Hello%2C%20I%20would%20like%20to%20complete%20the%20admission%20for%20${encodeURIComponent(data.childName)}%20(${data.registrationNumber})." 
              style="color: #25D366; text-decoration: none;">
-            📱 +234 705 944 3788
+            WhatsApp: +234 705 944 3788
           </a>
         </p>
         <p style="color: #666; font-size: 13px; margin: 0;">

@@ -347,7 +347,7 @@ export default function BulkUploadForm({ initialStudents, initialSessions }: Pro
               }}
               className="w-full py-3 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] transition-all"
             >
-              📝 Upload Another Class
+              Upload Another Class
             </button>
             <button
               onClick={() => router.push("/admin-portal/dashboard")}
@@ -367,7 +367,7 @@ export default function BulkUploadForm({ initialStudents, initialSessions }: Pro
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-[#3D1902]">📊 Bulk Upload Results</h1>
+          <h1 className="text-2xl font-bold text-[#3D1902]">Bulk Upload Results</h1>
           <LogoutButton type="admin" />
         </div>
 

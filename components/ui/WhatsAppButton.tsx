@@ -6,6 +6,7 @@
 // ──────────────────────────────────────────────
 
 import { useState, useEffect } from "react";
+import { MessageCircle } from "lucide-react";
 
 export default function WhatsAppButton() {
   const phoneNumber = "2347059443788";
@@ -24,7 +25,10 @@ useEffect(() => {
       {/* Tooltip */}
       {showTooltip && (
         <div className="bg-white text-gray-800 text-sm font-medium px-4 py-2 rounded-2xl shadow-lg border border-gray-100 animate-bounce-slow relative">
-          <span className="whitespace-nowrap">💬 Chat with us!</span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <MessageCircle className="w-4 h-4 text-green-600 shrink-0" aria-hidden="true" />
+            Chat with us!
+          </span>
           {/* Triangle pointer */}
           <div className="absolute -bottom-2 right-6 w-3 h-3 bg-white border-r border-b border-gray-100 rotate-45" />
         </div>

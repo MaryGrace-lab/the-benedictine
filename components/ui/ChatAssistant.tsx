@@ -45,7 +45,7 @@ export default function ChatAssistant() {
         {
           role: "assistant",
           content:
-            "👋 Hello! I'm Benedicta, the school's AI assistant. I can help with admissions, fees, results, subjects, and general school information.",
+            "Hello! I'm Benedicta, the school's AI assistant. I can help with admissions, fees, results, subjects, and general school information.",
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -90,7 +90,7 @@ export default function ChatAssistant() {
         {
           role: "assistant",
           content:
-            "⚠️ Network error. Please check your connection and try again.",
+            "Network error. Please check your connection and try again.",
           timestamp: new Date().toISOString(),
         },
       ]);
