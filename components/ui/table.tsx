@@ -1,96 +1,129 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+"use client";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800 -mx-4 sm:mx-0">
-      <div className="px-4 sm:px-0">
-        <table 
-          ref={ref} 
-          className={cn(
-            "w-full caption-bottom text-sm text-left text-gray-900 dark:text-gray-100 min-w-[640px]", 
-            className
-          )} 
-          {...props} 
-        />
-      </div>
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+function Table({
+  className,
+  wrapperClassName,
+  ariaLabel = "Data table",
+  ...props
+}: React.ComponentProps<"table"> & {
+  wrapperClassName?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <div
+      data-slot="table-container"
+      tabIndex={0}
+      role="region"
+      aria-label={ariaLabel}
+      className={cn(
+        "relative w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xl",
+        wrapperClassName
+      )}
+    >
+      <table
+        data-slot="table"
+        className={cn("w-full caption-bottom text-sm", className)}
+        {...props}
+      />
     </div>
-  )
-)
-Table.displayName = "Table"
+  );
+}
 
-const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => (
-    <thead 
-      ref={ref} 
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn("[&_tr]:border-b border-border bg-muted/50", className)}
+      {...props}
+    />
+  );
+}
+
+function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+  return (
+    <tbody
+      data-slot="table-body"
+      className={cn("[&_tr:last-child]:border-0", className)}
+      {...props}
+    />
+  );
+}
+
+function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+  return (
+    <tfoot
+      data-slot="table-footer"
       className={cn(
-        "bg-gray-50 text-gray-700 uppercase text-xs tracking-wider dark:bg-gray-800/50 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800 sticky top-0", 
+        "bg-muted/50 border-t border-border font-medium [&>tr]:last:border-b-0",
         className
-      )} 
-      {...props} 
+      )}
+      {...props}
     />
-  )
-)
-TableHeader.displayName = "TableHeader"
+  );
+}
 
-const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => (
-    <tbody 
-      ref={ref} 
-      className={cn("[&_tr:last-child]:border-0", className)} 
-      {...props} 
-    />
-  )
-)
-TableBody.displayName = "TableBody"
-
-const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  ({ className, ...props }, ref) => (
-    <tr 
-      ref={ref} 
+function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+  return (
+    <tr
+      data-slot="table-row"
       className={cn(
-        "border-b border-gray-200 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/40", 
+        "hover:bg-accent/50 data-[state=selected]:bg-accent border-b border-border transition-colors",
         className
-      )} 
-      {...props} 
+      )}
+      {...props}
     />
-  )
-)
-TableRow.displayName = "TableRow"
+  );
+}
 
-const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => (
-    <th 
-      ref={ref} 
+function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  return (
+    <th
+      data-slot="table-head"
       className={cn(
-        "h-12 px-4 text-left align-middle font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap", 
+        "text-muted-foreground h-11 px-4 text-left align-middle font-semibold text-xs uppercase tracking-wider whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         className
-      )} 
-      {...props} 
+      )}
+      {...props}
     />
-  )
-)
-TableHead.displayName = "TableHead"
+  );
+}
 
-const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => (
-    <td 
-      ref={ref} 
+function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  return (
+    <td
+      data-slot="table-cell"
       className={cn(
-        "p-4 align-middle whitespace-nowrap", 
+        "px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0",
         className
-      )} 
-      {...props} 
+      )}
+      {...props}
     />
-  )
-)
-TableCell.displayName = "TableCell"
+  );
+}
+
+function TableCaption({
+  className,
+  ...props
+}: React.ComponentProps<"caption">) {
+  return (
+    <caption
+      data-slot="table-caption"
+      className={cn("text-muted-foreground mt-4 text-sm", className)}
+      {...props}
+    />
+  );
+}
 
 export {
   Table,
   TableHeader,
   TableBody,
-  TableRow,
+  TableFooter,
   TableHead,
+  TableRow,
   TableCell,
-}
+  TableCaption,
+};

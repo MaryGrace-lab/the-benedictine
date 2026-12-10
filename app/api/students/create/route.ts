@@ -3,7 +3,8 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { revalidateAllPortals } from "@/lib/revalidation";
 import {
   generateInitialStudentPassword,
   generateStudentPin,
@@ -32,8 +33,8 @@ const CreateStudentSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const adminSession = await getAdminFromSession();
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    const admin = await getAuthenticatedAdmin();
+    if (!admin) {
       return NextResponse.json(
         { error: "Admin access required" },
         { status: 401 }
@@ -112,6 +113,8 @@ export async function POST(req: Request) {
         guardianPhone: guardianPhone?.trim() || null,
       },
     });
+
+    revalidateAllPortals(student.studentId);
 
     return NextResponse.json({
       success: true,

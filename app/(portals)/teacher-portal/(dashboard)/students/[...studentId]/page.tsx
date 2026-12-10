@@ -1,100 +1,84 @@
-// ──────────────────────────────────────────────
-// Teacher Student Profile Page — Server Component
-// Shows student details and result history.
-// Uses a catch-all route to support IDs with slashes.
-// ──────────────────────────────────────────────
-
-import { prisma } from "@/lib/prisma";
-import { getTeacherFromSession } from "@/lib/jwt";
 import { redirect, notFound } from "next/navigation";
-import TeacherStudentProfileClient from "./TeacherStudentProfileClient";
-
-interface Props {
-  params: Promise<{ studentId: string[] }>;
-}
+import { prisma } from "@/lib/prisma";
+import {
+  getAuthenticatedTeacher,
+  teacherCanAccessClass,
+} from "@/lib/teacher-auth";
+import { StaffStudentProfileClient } from "@/components/portals/StaffStudentProfileClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherStudentProfilePage({ params }: Props) {
-  const session = await getTeacherFromSession();
-  const { studentId: parts } = await params;
-  const studentId = Array.isArray(parts) ? parts.join("/") : parts;
+export default async function TeacherStudentProfilePage({
+  params,
+}: {
+  params: Promise<{ studentId: string[] }>;
+}) {
+  const teacher = await getAuthenticatedTeacher();
+  if (!teacher) redirect("/teacher-portal/login");
 
-  if (!session || session.role !== "TEACHER") {
-    redirect("/teacher-portal/login");
-  }
+  const { studentId: segments } = await params;
+  const studentId = decodeURIComponent(segments.join("/"));
 
   const student = await prisma.student.findUnique({
     where: { studentId },
     select: {
       id: true,
       studentId: true,
+      schoolId: true,
       firstName: true,
       lastName: true,
+      gender: true,
       class: true,
       studentType: true,
       guardianName: true,
       guardianPhone: true,
-      createdAt: true,
     },
   });
 
-  if (!student) notFound();
+  if (!student) {
+    notFound();
+  }
 
-  // Verify teacher is assigned to this student's class
-  const teacher = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { assignedClass: true },
-  });
-
-  if (student.class !== teacher?.assignedClass) {
+  // Enforce strict DB-verified teacher class scoping
+  if (!teacherCanAccessClass(teacher, student.class)) {
     redirect("/teacher-portal/students");
   }
 
-  // Get result history
-  const resultHistory = await prisma.resultSummary.findMany({
+  const summaries = await prisma.resultSummary.findMany({
     where: { studentId: student.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: { updatedAt: "desc" },
     include: {
-      session: { select: { year: true, term: true, isActive: true } },
+      session: { select: { id: true, year: true, term: true, isActive: true } },
+      uploadedBy: { select: { name: true } },
     },
   });
 
-  const sessionIds = resultHistory.map((r) => r.sessionId);
-  const resultCounts = await prisma.result.groupBy({
-    by: ["sessionId"],
-    where: { studentId: student.id, sessionId: { in: sessionIds } },
-    _count: { id: true },
-  });
-
-  const countsMap: Record<string, number> = {};
-  resultCounts.forEach((r) => {
-    countsMap[r.sessionId] = r._count.id;
-  });
-
-  const history = resultHistory.map((r) => ({
-    id: r.id,
-    session: r.session,
-    totalCumulative: r.totalCumulative,
-    totalScore: r.totalScore,
-    percentageAvg: r.percentageAvg,
-    grade: r.percentageAvg
-      ? r.percentageAvg >= 90 ? "A" : r.percentageAvg >= 70 ? "B" : r.percentageAvg >= 50 ? "C" : "F"
-      : null,
-    remark: r.remark,
-    subjects: countsMap[r.sessionId] || 0,
-  }));
-
-  const bestPerformance = history.length > 0
-    ? Math.max(...history.map((h) => h.percentageAvg || 0))
-    : 0;
+  const sessionIds = summaries.map((s) => s.sessionId);
+  const counts =
+    sessionIds.length > 0
+      ? await prisma.result.groupBy({
+          by: ["sessionId"],
+          where: { studentId: student.id, sessionId: { in: sessionIds } },
+          _count: { id: true },
+        })
+      : [];
+  const countsMap = new Map(counts.map((c) => [c.sessionId, c._count.id]));
 
   return (
-    <TeacherStudentProfileClient
+    <StaffStudentProfileClient
+      role="TEACHER"
       student={student}
-      history={history}
-      bestPerformance={bestPerformance}
-      totalSessions={history.length}
+      history={summaries.map((s) => ({
+        sessionId: s.sessionId,
+        session: s.session,
+        totalCumulative: s.totalCumulative,
+        totalScore: s.totalScore,
+        percentageAvg: s.percentageAvg,
+        remark: s.remark,
+        subjectsCount: countsMap.get(s.sessionId) || 0,
+        uploadedBy: s.uploadedBy?.name ?? null,
+        updatedAt: s.updatedAt.toISOString(),
+      }))}
     />
   );
 }

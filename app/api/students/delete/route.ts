@@ -1,7 +1,8 @@
 // app/api/students/delete/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { revalidateAllPortals } from "@/lib/revalidation";
 import { z } from "zod";
 
 const DeleteStudentSchema = z.object({
@@ -13,9 +14,9 @@ const DeleteStudentSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const adminSession = await getAdminFromSession();
+    const admin = await getAuthenticatedAdmin();
 
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    if (!admin) {
       return NextResponse.json(
         { error: "Admin access required" },
         { status: 401 }
@@ -51,6 +52,8 @@ export async function POST(req: Request) {
     await prisma.student.delete({
       where: { studentId },
     });
+
+    revalidateAllPortals(studentId);
 
     return NextResponse.json({
       success: true,

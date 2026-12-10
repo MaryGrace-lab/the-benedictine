@@ -11,32 +11,41 @@ if (!process.env.JWT_SECRET) {
 
 const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
-// Initialize Upstash Redis for rate limiting
-const redis = Redis.fromEnv();
+const hasRedisConfig = Boolean(
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+);
 
-const authRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(
-    process.env.NODE_ENV === "production" ? 5 : 20,
-    "15 m"
-  ),
-  analytics: true,
-  prefix: "ratelimit:auth",
-});
+const redis = hasRedisConfig ? Redis.fromEnv() : null;
 
-const publicRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(10, "1 h"),
-  analytics: true,
-  prefix: "ratelimit:public",
-});
+const authRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(
+        process.env.NODE_ENV === "production" ? 10 : 50,
+        "15 m"
+      ),
+      analytics: true,
+      prefix: "ratelimit:auth",
+    })
+  : null;
 
-const chatRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(20, "1 m"),
-  analytics: true,
-  prefix: "ratelimit:chat",
-});
+const publicRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(15, "1 h"),
+      analytics: true,
+      prefix: "ratelimit:public",
+    })
+  : null;
+
+const chatRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(20, "1 m"),
+      analytics: true,
+      prefix: "ratelimit:chat",
+    })
+  : null;
 
 type TokenPayload = {
   userId: string;
@@ -44,285 +53,53 @@ type TokenPayload = {
   assignedClass?: string | null;
 };
 
-async function getPayloadFromToken(
-  token: string
+async function verifyRoleToken(
+  token: string | undefined,
+  expectedRole?: "ADMIN" | "TEACHER" | "STUDENT"
 ): Promise<TokenPayload | null> {
+  if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret);
-    return payload as TokenPayload;
+    const { payload } = await jwtVerify(token, secret, {
+      algorithms: ["HS256"],
+    });
+    if (
+      typeof payload.userId !== "string" ||
+      !payload.userId ||
+      (payload.role !== "ADMIN" &&
+        payload.role !== "TEACHER" &&
+        payload.role !== "STUDENT")
+    ) {
+      return null;
+    }
+    if (typeof payload.purpose === "string" && payload.purpose.length > 0) {
+      return null;
+    }
+    if (expectedRole && payload.role !== expectedRole) {
+      return null;
+    }
+    return {
+      userId: payload.userId,
+      role: payload.role,
+      assignedClass:
+        typeof payload.assignedClass === "string" ? payload.assignedClass : null,
+    };
   } catch {
     return null;
   }
 }
 
-export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const ip = request.headers.get("x-forwarded-for") ?? 
-             request.headers.get("x-real-ip") ?? 
-             "anonymous";
-
-  // ─────────────────────────────────────────────
-  // PORTAL ROUTE PROTECTION
-  // ─────────────────────────────────────────────
-
-  // ── ADMIN PORTAL ──
-  if (
-    pathname.startsWith("/admin-portal") &&
-    !pathname.startsWith("/admin-portal/login")
-  ) {
-    const token = request.cookies.get("admin-token")?.value;
-
-    if (!token) {
-      const loginUrl = new URL("/admin-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    const payload = await getPayloadFromToken(token);
-
-    if (!payload || payload.role !== "ADMIN") {
-      const response = NextResponse.redirect(
-        new URL("/admin-portal/login", request.url)
-      );
-      response.cookies.delete("admin-token");
-      return response;
-    }
+function extractClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
   }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  return "anonymous";
+}
 
-  // ── TEACHER PORTAL ──
-  if (
-    pathname.startsWith("/teacher-portal") &&
-    !pathname.startsWith("/teacher-portal/login")
-  ) {
-    const token = request.cookies.get("teacher-token")?.value;
-
-    if (!token) {
-      const loginUrl = new URL("/teacher-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    const payload = await getPayloadFromToken(token);
-
-    if (!payload || payload.role !== "TEACHER") {
-      const response = NextResponse.redirect(
-        new URL("/teacher-portal/login", request.url)
-      );
-      response.cookies.delete("teacher-token");
-      return response;
-    }
-  }
-
-  // ── STUDENT PORTAL ──
-  if (
-    pathname.startsWith("/student-portal") &&
-    !pathname.startsWith("/student-portal/login")
-  ) {
-    const token = request.cookies.get("student-token")?.value;
-
-    if (!token) {
-      const loginUrl = new URL("/student-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    const payload = await getPayloadFromToken(token);
-
-    if (!payload || payload.role !== "STUDENT") {
-      const response = NextResponse.redirect(
-        new URL("/student-portal/login", request.url)
-      );
-      response.cookies.delete("student-token");
-      return response;
-    }
-  }
-
-  // ─────────────────────────────────────────────
-  // API ROUTE PROTECTION
-  // ─────────────────────────────────────────────
-  
-  if (pathname.startsWith("/api/")) {
-    
-    // ── AUTH ENDPOINTS (Public but rate-limited) ──
-    if (
-      pathname.startsWith("/api/auth/") && 
-      request.method === "POST"
-    ) {
-      let rateLimitResult;
-      try {
-        rateLimitResult = await authRatelimit.limit(ip);
-      } catch (error) {
-        console.error("Auth rate limiter unavailable:", error);
-        return NextResponse.json(
-          { error: "Authentication temporarily unavailable. Please try again later." },
-          { status: 503 }
-        );
-      }
-
-      const { success, limit, reset, remaining } = rateLimitResult;
-
-      if (!success) {
-        return NextResponse.json(
-          { error: "Too many attempts. Please try again later." },
-          { 
-            status: 429,
-            headers: {
-              "Retry-After": String(Math.ceil((reset - Date.now()) / 1000)),
-              "X-RateLimit-Limit": String(limit),
-              "X-RateLimit-Remaining": String(remaining),
-              "X-RateLimit-Reset": String(reset),
-            }
-          }
-        );
-      }
-
-      return NextResponse.next();
-    }
-
-    // ── CHAT ENDPOINT (Public, higher rate limit) ──
-    if (pathname === "/api/chat" && request.method === "POST") {
-      let rateLimitResult;
-      try {
-        rateLimitResult = await chatRatelimit.limit(ip);
-      } catch (error) {
-        console.error("Chat rate limiter unavailable:", error);
-        return NextResponse.json(
-          { error: "Chat temporarily unavailable. Please try again later." },
-          { status: 503 }
-        );
-      }
-
-      const { success, limit, reset, remaining } = rateLimitResult;
-
-      if (!success) {
-        return NextResponse.json(
-          { error: "You are sending too many messages. Please wait a moment." },
-          { 
-            status: 429,
-            headers: {
-              "Retry-After": String(Math.ceil((reset - Date.now()) / 1000)),
-              "X-RateLimit-Limit": String(limit),
-              "X-RateLimit-Remaining": String(remaining),
-            }
-          }
-        );
-      }
-
-      return NextResponse.next();
-    }
-
-    // ── PUBLIC ENDPOINTS ──
-    const publicEndpoints = [
-      "/api/contact",
-      "/api/admission/submit",
-      "/api/admission/applications",
-      "/api/admission/upload",
-      "/api/chat",
-    ];
-
-    if (publicEndpoints.some((endpoint) => pathname.startsWith(endpoint))) {
-      if (request.method === "POST") {
-        let rateLimitResult;
-        try {
-          rateLimitResult = await publicRatelimit.limit(ip);
-        } catch (error) {
-          console.error("Public rate limiter unavailable:", error);
-          return NextResponse.json(
-            { error: "Service temporarily unavailable. Please try again later." },
-            { status: 503 }
-          );
-        }
-
-        const { success, reset } = rateLimitResult;
-
-        if (!success) {
-          return NextResponse.json(
-            { error: "Too many submissions. Please try again later." },
-            { 
-              status: 429,
-              headers: {
-                "Retry-After": String(Math.ceil((reset - Date.now()) / 1000)),
-              }
-            }
-          );
-        }
-      }
-      
-      return NextResponse.next();
-    }
-
-    // ── PROTECTED ENDPOINTS ──
-    const token =
-      request.cookies.get("admin-token")?.value ||
-      request.cookies.get("teacher-token")?.value ||
-      request.cookies.get("student-token")?.value;
-
-    if (!token) {
-      return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
-      );
-    }
-
-    const payload = await getPayloadFromToken(token);
-
-    if (!payload) {
-      return NextResponse.json(
-        { error: "Invalid or expired session. Please login again." },
-        { status: 401 }
-      );
-    }
-
-    // Admin-only endpoints
-    const adminOnlyPaths = [
-      "/api/teachers",
-      "/api/sessions",
-      "/api/students/create",
-      "/api/students/delete",
-      "/api/students/edit",
-      "/api/students/password",
-    ];
-
-    if (adminOnlyPaths.some((path) => pathname.startsWith(path))) {
-      if (payload.role !== "ADMIN") {
-        return NextResponse.json(
-          { error: "Admin access required" },
-          { status: 403 }
-        );
-      }
-    }
-
-    // Results API
-    if (pathname.startsWith("/api/results")) {
-      if (payload.role !== "ADMIN" && payload.role !== "TEACHER") {
-        return NextResponse.json(
-          { error: "Teacher or Admin access required" },
-          { status: 403 }
-        );
-      }
-    }
-
-    // Students list API
-    if (
-      pathname.startsWith("/api/students") && 
-      request.method === "GET" && 
-      !pathname.startsWith("/api/students/profile")
-    ) {
-      if (payload.role !== "ADMIN" && payload.role !== "TEACHER") {
-        return NextResponse.json(
-          { error: "Teacher or Admin access required" },
-          { status: 403 }
-        );
-      }
-    }
-  }
-
-  // ─────────────────────────────────────────────
-  // SECURITY HEADERS
-  // ─────────────────────────────────────────────
-  
-  const response = NextResponse.next();
-  
+function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -331,7 +108,7 @@ export async function proxy(request: NextRequest) {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), interest-cohort=()"
   );
-  
+
   if (process.env.NODE_ENV === "production") {
     response.headers.set(
       "Strict-Transport-Security",
@@ -346,13 +123,302 @@ export async function proxy(request: NextRequest) {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
-      "font-src 'self'",
+      "font-src 'self' data:",
       "connect-src 'self' https:",
       "frame-ancestors 'none'",
     ].join("; ")
   );
 
   return response;
+}
+
+// Auth routes that should be rate-limited (login, PIN verification, password change)
+// Logout & consume-unlock are intentionally excluded so shared school IPs never self-DoS
+const RATE_LIMITED_AUTH_ROUTES = [
+  "/api/auth/admin-login",
+  "/api/auth/teacher-login",
+  "/api/auth/student-login",
+  "/api/auth/verify-pin",
+  "/api/auth/change-password",
+];
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const ip = extractClientIp(request);
+
+  // ─────────────────────────────────────────────
+  // PORTAL ROUTE PROTECTION
+  // ─────────────────────────────────────────────
+
+  // ── ADMIN PORTAL ──
+  if (
+    pathname.startsWith("/admin-portal") &&
+    !pathname.startsWith("/admin-portal/login") &&
+    pathname !== "/admin-portal"
+  ) {
+    const token = request.cookies.get("admin-token")?.value;
+    const payload = await verifyRoleToken(token, "ADMIN");
+
+    if (!payload) {
+      const loginUrl = new URL("/admin-portal/login", request.url);
+      loginUrl.searchParams.set("redirect", pathname);
+      const response = NextResponse.redirect(loginUrl);
+      if (token) response.cookies.delete("admin-token");
+      return applySecurityHeaders(response);
+    }
+  }
+
+  // ── TEACHER PORTAL ──
+  if (
+    pathname.startsWith("/teacher-portal") &&
+    !pathname.startsWith("/teacher-portal/login") &&
+    pathname !== "/teacher-portal"
+  ) {
+    const token = request.cookies.get("teacher-token")?.value;
+    const payload = await verifyRoleToken(token, "TEACHER");
+
+    if (!payload) {
+      const loginUrl = new URL("/teacher-portal/login", request.url);
+      loginUrl.searchParams.set("redirect", pathname);
+      const response = NextResponse.redirect(loginUrl);
+      if (token) response.cookies.delete("teacher-token");
+      return applySecurityHeaders(response);
+    }
+  }
+
+  // ── STUDENT PORTAL ──
+  if (
+    pathname.startsWith("/student-portal") &&
+    !pathname.startsWith("/student-portal/login") &&
+    pathname !== "/student-portal"
+  ) {
+    const token = request.cookies.get("student-token")?.value;
+    const payload = await verifyRoleToken(token, "STUDENT");
+
+    if (!payload) {
+      const loginUrl = new URL("/student-portal/login", request.url);
+      loginUrl.searchParams.set("redirect", pathname);
+      const response = NextResponse.redirect(loginUrl);
+      if (token) response.cookies.delete("student-token");
+      return applySecurityHeaders(response);
+    }
+  }
+
+  // ─────────────────────────────────────────────
+  // API ROUTE PROTECTION
+  // ─────────────────────────────────────────────
+  if (pathname.startsWith("/api/")) {
+    // ── AUTH ENDPOINTS ──
+    if (pathname.startsWith("/api/auth/")) {
+      if (
+        request.method === "POST" &&
+        RATE_LIMITED_AUTH_ROUTES.some((route) => pathname === route)
+      ) {
+        if (authRatelimit) {
+          try {
+            const { success, limit, reset, remaining } =
+              await authRatelimit.limit(`${pathname}:${ip}`);
+
+            if (!success) {
+              return applySecurityHeaders(
+                NextResponse.json(
+                  { error: "Too many attempts. Please try again later." },
+                  {
+                    status: 429,
+                    headers: {
+                      "Retry-After": String(
+                        Math.max(1, Math.ceil((reset - Date.now()) / 1000))
+                      ),
+                      "X-RateLimit-Limit": String(limit),
+                      "X-RateLimit-Remaining": String(remaining),
+                      "X-RateLimit-Reset": String(reset),
+                    },
+                  }
+                )
+              );
+            }
+          } catch (error) {
+            console.error("Auth rate limiter error:", error);
+            if (process.env.NODE_ENV === "production") {
+              return applySecurityHeaders(
+                NextResponse.json(
+                  {
+                    error:
+                      "Authentication temporarily unavailable. Please try again later.",
+                  },
+                  { status: 503 }
+                )
+              );
+            }
+          }
+        }
+      }
+
+      return applySecurityHeaders(NextResponse.next());
+    }
+
+    // ── CHAT ENDPOINT ──
+    if (pathname === "/api/chat" && request.method === "POST") {
+      if (chatRatelimit) {
+        try {
+          const { success, limit, reset, remaining } =
+            await chatRatelimit.limit(ip);
+          if (!success) {
+            return applySecurityHeaders(
+              NextResponse.json(
+                {
+                  error:
+                    "You are sending too many messages. Please wait a moment.",
+                },
+                {
+                  status: 429,
+                  headers: {
+                    "Retry-After": String(
+                      Math.max(1, Math.ceil((reset - Date.now()) / 1000))
+                    ),
+                    "X-RateLimit-Limit": String(limit),
+                    "X-RateLimit-Remaining": String(remaining),
+                  },
+                }
+              )
+            );
+          }
+        } catch (error) {
+          console.error("Chat rate limiter error:", error);
+        }
+      }
+      return applySecurityHeaders(NextResponse.next());
+    }
+
+    // ── PUBLIC ENDPOINTS ──
+    const publicEndpoints = [
+      "/api/contact",
+      "/api/admission/submit",
+      "/api/admission/applications",
+      "/api/admission/upload",
+      "/api/chat",
+    ];
+
+    if (publicEndpoints.some((endpoint) => pathname.startsWith(endpoint))) {
+      if (request.method === "POST" && publicRatelimit) {
+        try {
+          const { success, reset } = await publicRatelimit.limit(
+            `${pathname}:${ip}`
+          );
+          if (!success) {
+            return applySecurityHeaders(
+              NextResponse.json(
+                { error: "Too many submissions. Please try again later." },
+                {
+                  status: 429,
+                  headers: {
+                    "Retry-After": String(
+                      Math.max(1, Math.ceil((reset - Date.now()) / 1000))
+                    ),
+                  },
+                }
+              )
+            );
+          }
+        } catch (error) {
+          console.error("Public rate limiter error:", error);
+        }
+      }
+      return applySecurityHeaders(NextResponse.next());
+    }
+
+    // ── PROTECTED API ENDPOINTS ──
+    // Verify each role cookie independently so a stale cookie for one role
+    // never invalidates a valid active session for another role.
+    const [adminPayload, teacherPayload, studentPayload] = await Promise.all([
+      verifyRoleToken(request.cookies.get("admin-token")?.value, "ADMIN"),
+      verifyRoleToken(request.cookies.get("teacher-token")?.value, "TEACHER"),
+      verifyRoleToken(request.cookies.get("student-token")?.value, "STUDENT"),
+    ]);
+
+    if (!adminPayload && !teacherPayload && !studentPayload) {
+      return applySecurityHeaders(
+        NextResponse.json(
+          { error: "Authentication required" },
+          { status: 401 }
+        )
+      );
+    }
+
+    // Admin-only endpoints
+    const adminOnlyPaths = [
+      "/api/teachers",
+      "/api/sessions",
+      "/api/students/create",
+      "/api/students/bulk-create",
+      "/api/students/delete",
+      "/api/students/edit",
+      "/api/students/password",
+      "/api/students/promote",
+      "/api/admission/view-file",
+      "/api/admission/delete",
+      "/api/admission/letter",
+    ];
+
+    if (adminOnlyPaths.some((path) => pathname.startsWith(path))) {
+      // Allow GET /api/sessions for teachers as well (to pick active session)
+      if (pathname === "/api/sessions" && request.method === "GET") {
+        if (!adminPayload && !teacherPayload) {
+          return applySecurityHeaders(
+            NextResponse.json(
+              { error: "Teacher or Admin access required" },
+              { status: 403 }
+            )
+          );
+        }
+      } else if (!adminPayload) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            { error: "Admin access required" },
+            { status: 403 }
+          )
+        );
+      }
+    }
+
+    // Results API: Students may read /api/results/sessions & /api/results/view (own only);
+    // all other results endpoints require Admin or Teacher.
+    if (pathname.startsWith("/api/results")) {
+      const studentAllowedResultsRead =
+        request.method === "GET" &&
+        (pathname === "/api/results/sessions" ||
+          pathname === "/api/results/view");
+
+      if (studentAllowedResultsRead) {
+        if (!adminPayload && !teacherPayload && !studentPayload) {
+          return applySecurityHeaders(
+            NextResponse.json({ error: "Authentication required" }, { status: 401 })
+          );
+        }
+      } else if (!adminPayload && !teacherPayload) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            { error: "Teacher or Admin access required" },
+            { status: 403 }
+          )
+        );
+      }
+    }
+
+    // Students API (including /api/students/profile): strictly Admin or Teacher
+    if (pathname.startsWith("/api/students")) {
+      if (!adminPayload && !teacherPayload) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            { error: "Teacher or Admin access required" },
+            { status: 403 }
+          )
+        );
+      }
+    }
+  }
+
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {

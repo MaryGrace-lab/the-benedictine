@@ -1,14 +1,15 @@
 // app/api/students/edit/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { revalidateAllPortals } from "@/lib/revalidation";
 import { Prisma } from "@prisma/client";
 
 export async function PUT(req: Request) {
   try {
-    const adminSession = await getAdminFromSession();
+    const admin = await getAuthenticatedAdmin();
 
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -66,6 +67,11 @@ export async function PUT(req: Request) {
       where: { studentId: originalStudentId },
       data: updateData,
     });
+
+    revalidateAllPortals(updated.studentId);
+    if (originalStudentId !== updated.studentId) {
+      revalidateAllPortals(originalStudentId);
+    }
 
     return NextResponse.json({
       success: true,

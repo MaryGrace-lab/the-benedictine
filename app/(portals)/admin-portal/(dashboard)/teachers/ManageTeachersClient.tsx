@@ -1,286 +1,665 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Manage Teachers Client — Client Component
-// Handles create, edit, delete, and UI.
-// Receives teachers as props from server.
-// ──────────────────────────────────────────────
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import toast, { Toaster } from "react-hot-toast";
-import LogoutButton from "@/components/ui/LogoutButton";
+import {
+  UserPlus,
+  Pencil,
+  Trash2,
+  Loader2,
+  Plus,
+  X,
+  BookOpen,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { SCHOOL_CLASSES, getClassLevel } from "@/lib/constants";
 
-// ── Types ──
-type Teacher = {
+interface SubjectOption {
+  id: string;
+  name: string;
+  level: string;
+  stream: string | null;
+}
+
+interface AssignmentItem {
+  id?: string;
+  className: string;
+  subjectId: string;
+  subject?: SubjectOption;
+}
+
+interface TeacherRecord {
   id: string;
   name: string;
   email: string;
-  role: string;
   assignedClass: string | null;
-  createdAt: Date;
-};
-
-const CLASSES = ["JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3"];
-
-interface Props {
-  initialTeachers: Teacher[];
+  createdAt: string;
+  assignments: AssignmentItem[];
 }
 
-export default function ManageTeachersClient({ initialTeachers }: Props) {
-  const router = useRouter();
-  const [teachers, setTeachers] = useState<Teacher[]>(initialTeachers);
-  const [loading, setLoading] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+interface Props {
+  initialTeachers: TeacherRecord[];
+  allSubjects: SubjectOption[];
+}
 
-  // Create form
+export default function ManageTeachersClient({
+  initialTeachers,
+  allSubjects,
+}: Props) {
+  const router = useRouter();
+  const [teachers, setTeachers] = useState<TeacherRecord[]>(initialTeachers);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTeacher, setEditingTeacher] = useState<TeacherRecord | null>(
+    null
+  );
+  const [deleteTarget, setDeleteTarget] = useState<TeacherRecord | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Form state
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [assignedClass, setAssignedClass] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [homeroomClass, setHomeroomClass] = useState<string>("NONE");
+  const [assignments, setAssignments] = useState<
+    { className: string; subjectId: string }[]
+  >([]);
 
-  // Edit state
-  const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editPassword, setEditPassword] = useState("");
-  const [editClass, setEditClass] = useState("");
-  const [saving, setSaving] = useState(false);
+  // Quick assignment picker state
+  const [pickClass, setPickClass] = useState<string>("JSS 1");
+  const [pickSubjectId, setPickSubjectId] = useState<string>("");
 
-  // Password info
-  const [passwordReveal, setPasswordReveal] = useState<string | null>(null);
+  // Keep synced with server refreshes
+  useEffect(() => {
+    setTeachers(initialTeachers);
+  }, [initialTeachers]);
+
+  const subjectMap = React.useMemo(
+    () => new Map(allSubjects.map((s) => [s.id, s])),
+    [allSubjects]
+  );
+
+  const availableSubjectsForPickClass = React.useMemo(() => {
+    const level = getClassLevel(pickClass);
+    return allSubjects.filter((s) => s.level === level);
+  }, [allSubjects, pickClass]);
+
+  useEffect(() => {
+    if (
+      availableSubjectsForPickClass.length > 0 &&
+      !availableSubjectsForPickClass.some((s) => s.id === pickSubjectId)
+    ) {
+      setPickSubjectId(availableSubjectsForPickClass[0].id);
+    }
+  }, [availableSubjectsForPickClass, pickSubjectId]);
 
   const fetchTeachers = async () => {
-    setLoading(true);
     try {
-      const res = await fetch("/api/teachers");
-      const data = await res.json();
-      setTeachers(data.teachers || []);
+      const res = await fetch("/api/teachers", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setTeachers(data.teachers || []);
+      }
     } catch {
-      toast.error("Failed to load teachers");
-    } finally {
-      setLoading(false);
+      // ignore
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !email.trim() || !password || !assignedClass) {
-      toast.error("All fields are required");
+  const openCreateModal = () => {
+    setEditingTeacher(null);
+    setName("");
+    setEmail("");
+    setPassword("");
+    setHomeroomClass("NONE");
+    setAssignments([]);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (t: TeacherRecord) => {
+    setEditingTeacher(t);
+    setName(t.name);
+    setEmail(t.email);
+    setPassword("");
+    setHomeroomClass(t.assignedClass || "NONE");
+    setAssignments(
+      t.assignments.map((a) => ({
+        className: a.className,
+        subjectId: a.subjectId,
+      }))
+    );
+    setModalOpen(true);
+  };
+
+  const addAssignment = () => {
+    if (!pickClass || !pickSubjectId) return;
+    const exists = assignments.some(
+      (a) => a.className === pickClass && a.subjectId === pickSubjectId
+    );
+    if (exists) {
+      toast.info("That class & subject is already assigned.");
       return;
     }
-    setCreating(true);
-    try {
-      const res = await fetch("/api/teachers/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, assignedClass }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        toast.success(`Teacher created: ${name}`);
-        setName(""); setEmail(""); setPassword(""); setAssignedClass("");
-        fetchTeachers();
-      } else {
-        toast.error(data.error || "Failed to create teacher");
+    setAssignments((prev) => [
+      ...prev,
+      { className: pickClass, subjectId: pickSubjectId },
+    ]);
+  };
+
+  const assignAllSubjectsInClass = () => {
+    const level = getClassLevel(pickClass);
+    const matching = allSubjects.filter((s) => s.level === level);
+    setAssignments((prev) => {
+      const next = [...prev];
+      for (const s of matching) {
+        if (!next.some((a) => a.className === pickClass && a.subjectId === s.id)) {
+          next.push({ className: pickClass, subjectId: s.id });
+        }
       }
-    } catch {
-      toast.error("Network error");
-    } finally {
-      setCreating(false);
+      return next;
+    });
+  };
+
+  const removeAssignment = (className: string, subjectId: string) => {
+    setAssignments((prev) =>
+      prev.filter(
+        (a) => !(a.className === className && a.subjectId === subjectId)
+      )
+    );
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim()) {
+      toast.error("Name and email are required.");
+      return;
     }
-  };
-
-  const handleDelete = async (teacherId: string) => {
-    setDeletingId(teacherId);
-    try {
-      const res = await fetch("/api/teachers/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ teacherId }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        toast.success("Teacher removed");
-        fetchTeachers();
-      } else {
-        toast.error(data.error || "Failed to delete");
-      }
-    } catch {
-      toast.error("Network error");
-    } finally {
-      setDeletingId(null);
+    if (!editingTeacher && !password.trim()) {
+      toast.error("Password is required for a new teacher.");
+      return;
     }
-  };
+    const resolvedHomeroom = homeroomClass === "NONE" ? null : homeroomClass;
+    if (!resolvedHomeroom && assignments.length === 0) {
+      toast.error(
+        "Assign at least a Homeroom Class or one Class & Subject pair."
+      );
+      return;
+    }
 
-  const openEdit = (teacher: Teacher) => {
-    setEditingTeacher(teacher);
-    setEditName(teacher.name);
-    setEditEmail(teacher.email);
-    setEditPassword("");
-    setEditClass(teacher.assignedClass || "");
-  };
-
-  const handleEdit = async () => {
-    if (!editingTeacher) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/teachers/edit", {
-        method: "PUT",
+      const endpoint = editingTeacher
+        ? "/api/teachers/edit"
+        : "/api/teachers/create";
+      const method = editingTeacher ? "PUT" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          teacherId: editingTeacher.id,
-          name: editName,
-          email: editEmail,
-          password: editPassword || undefined,
-          assignedClass: editClass,
+          ...(editingTeacher ? { teacherId: editingTeacher.id } : {}),
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          ...(password.trim() ? { password: password.trim() } : {}),
+          assignedClass: resolvedHomeroom,
+          assignments,
         }),
       });
+
       const data = await res.json();
-      if (res.ok) {
-        toast.success("Teacher updated successfully");
-        setEditingTeacher(null);
-        fetchTeachers();
-      } else {
-        toast.error(data.error || "Failed to update teacher");
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save teacher");
+        return;
       }
+
+      toast.success(
+        editingTeacher
+          ? "Teacher account and assignments updated"
+          : "Teacher account created"
+      );
+      setModalOpen(false);
+      await fetchTeachers();
+      router.refresh();
     } catch {
-      toast.error("Network error");
+      toast.error("Network error while saving teacher");
     } finally {
       setSaving(false);
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/teachers/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacherId: deleteTarget.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to delete teacher");
+        return;
+      }
+      toast.success(`Removed teacher ${deleteTarget.name}`);
+      setDeleteTarget(null);
+      await fetchTeachers();
+      router.refresh();
+    } catch {
+      toast.error("Network error while deleting teacher");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-8">
-      <Toaster position="top-center" />
-
-      <div className="max-w-5xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-[#3D1902]">👨‍🏫 Manage Teachers</h1>
-            <p className="text-xs text-[#8B5E3C]/70 mt-1">Create and manage teacher accounts with class assignments</p>
-          </div>
-          <LogoutButton type="admin" />
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Manage Teachers
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Assign teachers to specific classes and subjects, plus optional Form
+            / Homeroom Class Teacher permissions.
+          </p>
         </div>
-
-        {/* Create Form */}
-        <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm mb-8">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#3D1902] mb-4">Add New Teacher</h2>
-          <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
-            <div>
-              <label htmlFor="t-name" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Full Name *</label>
-              <input id="t-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grace Okonkwo" className="w-full p-2.5 border rounded-xl text-sm" required />
-            </div>
-            <div>
-              <label htmlFor="t-email" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Email *</label>
-              <input id="t-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teacher@school.com" className="w-full p-2.5 border rounded-xl text-sm" required />
-            </div>
-            <div>
-              <label htmlFor="t-password" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Password *</label>
-              <input id="t-password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" className="w-full p-2.5 border rounded-xl text-sm font-mono" required />
-            </div>
-            <div>
-              <label htmlFor="t-class" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Class *</label>
-              <select id="t-class" aria-label="Assigned Class" value={assignedClass} onChange={(e) => setAssignedClass(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm cursor-pointer" required>
-                <option value="">Select Class</option>
-                {CLASSES.map((c) => (<option key={c} value={c}>{c}</option>))}
-              </select>
-            </div>
-            <button type="submit" disabled={creating} className="py-2.5 bg-[#8B5E3C] text-white rounded-xl font-bold disabled:opacity-50 transition-all text-sm">
-              {creating ? "Adding..." : "+ Add Teacher"}
-            </button>
-          </form>
-        </div>
-
-        {/* Teachers List */}
-        {loading ? (
-          <div className="bg-white p-12 rounded-2xl border text-center">
-            <div className="w-6 h-6 border-2 border-[#8B5E3C] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-xs text-[#8B5E3C] animate-pulse">Loading teachers...</p>
-          </div>
-        ) : teachers.length === 0 ? (
-          <div className="bg-white p-12 rounded-2xl border text-center">
-            <p className="text-sm text-slate-400">No teachers found. Add one above.</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left" aria-label="Teachers List">
-                <thead>
-                  <tr className="bg-[#FAF7F2] text-[10px] font-extrabold uppercase text-[#8B5E3C] border-b">
-                    <th className="p-4">Name</th>
-                    <th className="p-4">Email</th>
-                    <th className="p-4">Class</th>
-                    <th className="p-4 hidden md:table-cell">Created</th>
-                    <th className="p-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {teachers.map((t) => (
-                    <tr key={t.id} className="hover:bg-[#FAF7F2]/30">
-                      <td className="p-4 font-bold text-[#3D1902]">{t.name}</td>
-                      <td className="p-4 text-[#8B5E3C] font-mono text-xs">{t.email}</td>
-                      <td className="p-4">
-                        <span className="px-2.5 py-1 bg-[#8B5E3C]/10 text-[#8B5E3C] rounded-lg text-[11px] font-black border border-[#8B5E3C]/5">
-                          {t.assignedClass || "—"}
-                        </span>
-                      </td>
-                      <td className="p-4 text-xs text-slate-400 hidden md:table-cell">
-                        {new Date(t.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-1.5 justify-center">
-                          <button onClick={() => setPasswordReveal(t.email)} className="p-2 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl text-xs font-bold transition-all active:scale-95" title="Password Info" aria-label={`View password info for ${t.name}`}>🔑</button>
-                          <button onClick={() => openEdit(t)} className="p-2 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl text-xs font-bold transition-all active:scale-95" title="Edit Teacher" aria-label={`Edit ${t.name}`}>✏️</button>
-                          <button onClick={() => { if (window.confirm(`Delete ${t.name}?`)) handleDelete(t.id); }} disabled={deletingId === t.id} className="p-2 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold transition-all disabled:opacity-40 active:scale-95" title="Delete Teacher" aria-label={`Delete ${t.name}`}>🗑</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <button onClick={() => router.push("/admin-portal/dashboard")} className="w-full mt-6 py-3 text-xs font-bold uppercase text-[#8B5E3C] hover:text-[#3D1902] transition-colors">
-          ← Back to Dashboard
-        </button>
+        <Button onClick={openCreateModal} className="gap-2 w-full sm:w-auto">
+          <UserPlus className="h-4 w-4" />
+          Add Teacher
+        </Button>
       </div>
 
-      {/* Password Info Modal */}
-      {passwordReveal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setPasswordReveal(null)}>
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-lg mb-4">🔒</div>
-            <h3 className="font-bold text-sm text-[#3D1902] mb-2">Password Not Retrievable</h3>
-            <p className="text-xs text-[#8B5E3C] mb-3">The password for <strong className="font-mono">{passwordReveal}</strong> is encrypted and cannot be viewed.</p>
-            <div className="bg-slate-50 rounded-xl p-3 mb-4 text-[11px] text-slate-500">⚠️ To reset it, click <strong>✏️ Edit</strong> and enter a new password.</div>
-            <button onClick={() => setPasswordReveal(null)} className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 font-bold rounded-xl text-xs uppercase transition-colors" aria-label="Close password info">Close</button>
-          </div>
-        </div>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base sm:text-lg">
+            Faculty Directory ({teachers.length})
+          </CardTitle>
+          <CardDescription>
+            Teachers can only upload and edit results for their assigned classes
+            and subjects.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {teachers.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+              No teacher accounts created yet. Click &ldquo;Add Teacher&rdquo;
+              to onboard faculty.
+            </div>
+          ) : (
+            <Table ariaLabel="Teachers directory">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Teacher</TableHead>
+                  <TableHead>Form / Homeroom Class</TableHead>
+                  <TableHead>Assigned Classes &amp; Subjects</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {teachers.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>
+                      <p className="font-semibold text-foreground">{t.name}</p>
+                      <p className="text-xs text-muted-foreground">{t.email}</p>
+                    </TableCell>
+                    <TableCell>
+                      {t.assignedClass ? (
+                        <Badge variant="success" className="gap-1">
+                          <ShieldCheck className="h-3 w-3" />
+                          {t.assignedClass} Form Teacher
+                        </Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Subject Teacher Only
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {t.assignments.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t.assignedClass
+                            ? `All subjects in ${t.assignedClass} (Homeroom default)`
+                            : "No subjects assigned"}
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5 max-w-md">
+                          {t.assignments.slice(0, 6).map((a) => (
+                            <Badge
+                              key={`${a.className}-${a.subjectId}`}
+                              variant="secondary"
+                              className="text-[11px]"
+                            >
+                              {a.className}:{" "}
+                              {a.subject?.name ||
+                                subjectMap.get(a.subjectId)?.name ||
+                                "Subject"}
+                            </Badge>
+                          ))}
+                          {t.assignments.length > 6 && (
+                            <Badge variant="outline" className="text-[11px]">
+                              +{t.assignments.length - 6} more
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEditModal(t)}
+                          className="gap-1"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteTarget(t)}
+                          aria-label={`Delete ${t.name}`}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-      {/* Edit Modal */}
-      {editingTeacher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setEditingTeacher(null)}>
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-bold text-sm text-[#3D1902] mb-4">✏️ Edit Teacher</h3>
-            <div className="space-y-4">
-              <div><label htmlFor="edit-name" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Name</label><input id="edit-name" type="text" value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" /></div>
-              <div><label htmlFor="edit-email" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Email</label><input id="edit-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm font-mono" /></div>
-              <div><label htmlFor="edit-password" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">New Password (leave blank to keep current)</label><input id="edit-password" type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder="Enter new password" className="w-full p-2.5 border rounded-xl text-sm font-mono" /></div>
-              <div><label htmlFor="edit-class" className="block text-[10px] font-extrabold uppercase text-[#8B5E3C] mb-1.5">Assigned Class</label><select id="edit-class" aria-label="Edit Assigned Class" value={editClass} onChange={(e) => setEditClass(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm cursor-pointer"><option value="">Select Class</option>{CLASSES.map((c) => (<option key={c} value={c}>{c}</option>))}</select></div>
-              <div className="flex gap-3 pt-2">
-                <button onClick={() => setEditingTeacher(null)} className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 font-bold rounded-xl text-xs uppercase transition-colors">Cancel</button>
-                <button onClick={handleEdit} disabled={saving} className="flex-1 py-2.5 bg-[#8B5E3C] hover:bg-[#6B3F2C] text-white font-bold rounded-xl text-xs uppercase transition-all disabled:opacity-50">{saving ? "Saving..." : "Save Changes"}</button>
+      {/* ── Create / Edit Teacher Dialog ── */}
+      <Dialog
+        open={modalOpen}
+        onOpenChange={(open) => !open && !saving && setModalOpen(false)}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editingTeacher ? "Edit Teacher & Assignments" : "Add New Teacher"}
+            </DialogTitle>
+            <DialogDescription>
+              Configure login credentials, optional Form Teacher class, and
+              specific class-subject permissions.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="teacher-name">Full Name</Label>
+                <Input
+                  id="teacher-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Mr. David Okafor"
+                  required
+                  disabled={saving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="teacher-email">Email Address</Label>
+                <Input
+                  id="teacher-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="teacher@thebenedictineacademyportal.com"
+                  required
+                  disabled={saving}
+                />
               </div>
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="teacher-password">
+                  {editingTeacher
+                    ? "New Password (leave blank to keep)"
+                    : "Password (min 8 chars, upper, lower & number)"}
+                </Label>
+                <Input
+                  id="teacher-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={editingTeacher ? "Optional" : "Strong password"}
+                  required={!editingTeacher}
+                  disabled={saving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Form / Homeroom Class (Optional)</Label>
+                <Select
+                  value={homeroomClass}
+                  onValueChange={setHomeroomClass}
+                  disabled={saving}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="None (Subject Teacher Only)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">
+                      None (Subject Teacher Only)
+                    </SelectItem>
+                    {SCHOOL_CLASSES.map((cls) => (
+                      <SelectItem key={cls} value={cls}>
+                        {cls} (Can edit Attendance, Behaviour &amp; Comment)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Class & Subject Assignment Builder */}
+            <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  <h4 className="text-sm font-semibold text-foreground">
+                    Assigned Classes &amp; Subjects
+                  </h4>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {assignments.length} assigned
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="sm:col-span-4">
+                  <Select value={pickClass} onValueChange={setPickClass}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SCHOOL_CLASSES.map((cls) => (
+                        <SelectItem key={cls} value={cls}>
+                          {cls}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-5">
+                  <Select
+                    value={pickSubjectId}
+                    onValueChange={setPickSubjectId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSubjectsForPickClass.map((subj) => (
+                        <SelectItem key={subj.id} value={subj.id}>
+                          {subj.name}
+                          {subj.stream && subj.stream !== "ALL"
+                            ? ` (${subj.stream})`
+                            : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-3 flex gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={addAssignment}
+                    className="flex-1 gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">
+                  Restricts this teacher&apos;s result upload strictly to the
+                  selected class + subject pairs.
+                </span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={assignAllSubjectsInClass}
+                  className="h-auto p-0 text-xs"
+                >
+                  + Add all {pickClass} subjects
+                </Button>
+              </div>
+
+              {assignments.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border max-h-40 overflow-y-auto">
+                  {assignments.map((a) => {
+                    const subj = subjectMap.get(a.subjectId);
+                    return (
+                      <Badge
+                        key={`${a.className}-${a.subjectId}`}
+                        variant="outline"
+                        className="gap-1.5 py-1 pl-2.5 pr-1.5 bg-card"
+                      >
+                        <span>
+                          <strong>{a.className}</strong> ·{" "}
+                          {subj?.name || "Subject"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeAssignment(a.className, a.subjectId)
+                          }
+                          aria-label="Remove assignment"
+                          className="rounded-full p-0.5 hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setModalOpen(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving} className="gap-1.5">
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {editingTeacher ? "Save Changes" : "Create Teacher"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Delete Confirmation AlertDialog ── */}
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Teacher Account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove{" "}
+              <strong className="text-foreground">{deleteTarget?.name}</strong>{" "}
+              ({deleteTarget?.email})? They will immediately lose portal access.
+              Previously uploaded student results will be preserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Teacher"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

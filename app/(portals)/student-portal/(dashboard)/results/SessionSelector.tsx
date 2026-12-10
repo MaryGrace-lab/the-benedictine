@@ -1,40 +1,54 @@
 "use client";
 
+import React from "react";
 import { useRouter } from "next/navigation";
+import { CalendarDays } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { formatTerm } from "@/lib/constants";
 
-type Session = {
+interface SessionOption {
   id: string;
   year: string;
   term: string;
   isActive: boolean;
-};
+}
 
 export default function SessionSelector({
   sessions,
   currentSessionId,
 }: {
-  sessions: Session[];
+  sessions: SessionOption[];
   currentSessionId: string;
 }) {
   const router = useRouter();
 
-  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const sessionId = e.target.value;
-    router.push(`/student-portal/results?session=${sessionId}`);
-  };
-
   return (
-    <select
-      value={currentSessionId}
-      onChange={handleChange}
-      className="p-2.5 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#8B5E3C]/20 focus:border-[#8B5E3C] outline-none transition-all"
-      aria-label="Select Academic Session"
-    >
-      {sessions.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.year} — {s.term} Term {s.isActive ? "(Active)" : ""}
-        </option>
-      ))}
-    </select>
+    <div className="flex items-center gap-2 w-full sm:w-auto">
+      <CalendarDays className="h-4 w-4 text-primary shrink-0" />
+      <Select
+        value={currentSessionId}
+        onValueChange={(id) =>
+          router.push(`/student-portal/results?session=${encodeURIComponent(id)}`)
+        }
+      >
+        <SelectTrigger className="w-full sm:w-64">
+          <SelectValue placeholder="Select session" />
+        </SelectTrigger>
+        <SelectContent>
+          {sessions.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.year} · {formatTerm(s.term)}
+              {s.isActive ? " (Active)" : ""}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

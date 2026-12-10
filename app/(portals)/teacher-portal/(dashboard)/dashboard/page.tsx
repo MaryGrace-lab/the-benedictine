@@ -1,192 +1,368 @@
-// ──────────────────────────────────────────────
-// Teacher Dashboard — Server Component
-// Shows class stats, quick actions, recent students.
-// Uses shared layout (no duplicate header/logo).
-// ──────────────────────────────────────────────
-
-import { prisma } from "@/lib/prisma";
-import { getTeacherFromSession } from "@/lib/jwt";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Users, Upload, FileSpreadsheet, Settings } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { getAuthenticatedTeacher } from "@/lib/teacher-auth";
+import {
+  Users,
+  BookOpen,
+  CheckCircle2,
+  Upload,
+  FileSpreadsheet,
+  FilePenLine,
+  ShieldCheck,
+  CalendarDays,
+  ArrowUpRight,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { formatTerm, formatScore } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
 export default async function TeacherDashboardPage() {
-  const session = await getTeacherFromSession();
-
-  // Auth guard
-  if (!session || session.role !== "TEACHER") {
+  const teacher = await getAuthenticatedTeacher();
+  if (!teacher) {
     redirect("/teacher-portal/login");
   }
 
-  // Fetch sequentially to prevent connection pool exhaustion
-  const teacher = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { name: true, assignedClass: true },
+  const [activeSession, students] = await Promise.all([
+    prisma.academicSession.findFirst({
+      where: { isActive: true },
+      select: { id: true, year: true, term: true },
+    }),
+    teacher.assignedClasses.length > 0
+      ? prisma.student.findMany({
+          where: { class: { in: teacher.assignedClasses } },
+          orderBy: [{ class: "asc" }, { lastName: "asc" }],
+          select: {
+            id: true,
+            studentId: true,
+            firstName: true,
+            lastName: true,
+            class: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const studentDbIds = students.map((s) => s.id);
+  const uploadedSummaries =
+    activeSession && studentDbIds.length > 0
+      ? await prisma.resultSummary.findMany({
+          where: {
+            sessionId: activeSession.id,
+            studentId: { in: studentDbIds },
+          },
+          orderBy: { updatedAt: "desc" },
+          include: {
+            student: {
+              select: {
+                studentId: true,
+                firstName: true,
+                lastName: true,
+                class: true,
+              },
+            },
+          },
+        })
+      : [];
+
+  const uploadedByClass: Record<string, number> = {};
+  for (const s of uploadedSummaries) {
+    uploadedByClass[s.student.class] =
+      (uploadedByClass[s.student.class] || 0) + 1;
+  }
+
+  const classProgress = teacher.assignedClasses.map((cls) => {
+    const total = students.filter((s) => s.class === cls).length;
+    const uploaded = uploadedByClass[cls] || 0;
+    return {
+      className: cls,
+      total,
+      uploaded,
+      pct: total > 0 ? Math.round((uploaded / total) * 100) : 0,
+    };
   });
 
-  const studentCount = await prisma.student.count({
-    where: { class: session.assignedClass || "" },
-  });
-
-  const resultCount = await prisma.result.count({
-    where: { student: { class: session.assignedClass || "" } },
-  });
-
-  const recentStudents = await prisma.student.findMany({
-    where: { class: session.assignedClass || "" },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    select: {
-      firstName: true,
-      lastName: true,
-      studentId: true,
-      createdAt: true,
-    },
-  });
+  const overallPct =
+    students.length > 0
+      ? Math.round((uploadedSummaries.length / students.length) * 100)
+      : 0;
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-[#3D1902]">Teacher Dashboard</h1>
-        <p className="text-sm text-[#8B5E3C]/70 mt-1">
-          Welcome back, {teacher?.name || "Teacher"} —{" "}
-          {teacher?.assignedClass ? (
-            <span className="font-semibold">{teacher.assignedClass}</span>
-          ) : (
-            <span className="text-red-500">No class assigned</span>
-          )}
-        </p>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-shadow">
-          <div className="w-10 h-10 rounded-xl bg-[#8B5E3C]/10 text-[#8B5E3C] flex items-center justify-center mb-3">
-            <Users size={20} />
-          </div>
-          <p className="text-3xl font-bold text-[#8B5E3C]">{studentCount}</p>
-          <p className="text-sm text-[#8B5E3C]/50 mt-1">
-            Students in {teacher?.assignedClass || "your class"}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Welcome, {teacher.name}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Upload and manage results for your assigned classes and subjects.
           </p>
         </div>
-        
-        <div className="bg-white p-5 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-shadow">
-          <div className="w-10 h-10 rounded-xl bg-[#8B5E3C]/10 text-[#8B5E3C] flex items-center justify-center mb-3">
-            <Upload size={20} />
-          </div>
-          <p className="text-3xl font-bold text-[#8B5E3C]">{resultCount}</p>
-          <p className="text-sm text-[#8B5E3C]/50 mt-1">Results Uploaded</p>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h2 className="text-lg font-semibold text-[#3D1902] mb-4">Quick Actions</h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <Link
-            href="/teacher-portal/results/upload"
-            className="bg-white p-5 sm:p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <Upload size={28} className="text-[#8B5E3C] mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-[#3D1902] group-hover:text-[#8B5E3C] transition-colors">
-              📝 Upload Results
-            </h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">
-              Enter scores for individual students
-            </p>
-          </Link>
-
-          <Link
-            href="/teacher-portal/results/bulk-upload"
-            className="bg-white p-5 sm:p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <FileSpreadsheet size={28} className="text-[#8B5E3C] mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-[#3D1902] group-hover:text-[#8B5E3C] transition-colors">
-              📊 Bulk Upload
-            </h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">
-              Upload results for entire class at once
-            </p>
-          </Link>
-
-          <Link
-            href="/teacher-portal/students"
-            className="bg-white p-5 sm:p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <Users size={28} className="text-[#8B5E3C] mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-[#3D1902] group-hover:text-[#8B5E3C] transition-colors">
-              👥 My Students
-            </h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">
-              View students in {teacher?.assignedClass || "your class"}
-            </p>
-          </Link>
-
-          <Link
-            href="/teacher-portal/settings"
-            className="bg-white p-5 sm:p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <Settings size={28} className="text-[#8B5E3C] mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-semibold text-[#3D1902] group-hover:text-[#8B5E3C] transition-colors">
-              ⚙️ Settings
-            </h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">
-              Change password and preferences
-            </p>
-          </Link>
-        </div>
-      </div>
-
-      {/* Recent Students */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-semibold text-[#3D1902]">🆕 Recent Students</h2>
-          {recentStudents.length > 0 && (
-            <Link
-              href="/teacher-portal/students"
-              className="text-xs font-bold text-[#8B5E3C] hover:text-[#3D1902] transition-colors"
-            >
-              View All →
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" className="gap-1.5">
+            <Link href="/teacher-portal/results/upload">
+              <Upload className="h-4 w-4" />
+              Upload Result
             </Link>
-          )}
+          </Button>
+          <Button asChild size="sm" variant="secondary" className="gap-1.5">
+            <Link href="/teacher-portal/results/bulk-upload">
+              <FileSpreadsheet className="h-4 w-4" />
+              Bulk Upload
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline" className="gap-1.5">
+            <Link href="/teacher-portal/results/edit">
+              <FilePenLine className="h-4 w-4" />
+              Edit Results
+            </Link>
+          </Button>
         </div>
-        
-        {recentStudents.length === 0 ? (
-          <div className="py-8 text-center">
-            <Users size={40} className="mx-auto text-[#8B5E3C]/20 mb-2" />
-            <p className="text-sm text-[#8B5E3C]/50">
-              No students in your class yet.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {recentStudents.map((s, i) => (
-              <div
-                key={i}
-                className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-0 text-sm p-3 bg-[#FAF7F2] rounded-xl hover:bg-[#8B5E3C]/5 transition-colors"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#8B5E3C]/10 flex items-center justify-center text-xs font-bold text-[#8B5E3C] flex-shrink-0">
-                    {s.firstName[0]}{s.lastName[0]}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="font-medium text-[#3D1902]">
-                      {s.firstName} {s.lastName}
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase text-muted-foreground">
+                Designated Students
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                {students.length}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase text-muted-foreground">
+                  Active Term Progress
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                  {uploadedSummaries.length}
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {" "}
+                    / {students.length}
+                  </span>
+                </p>
+              </div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-success/15 text-success">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+            </div>
+            <Progress value={overallPct} />
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase text-muted-foreground">
+                Assigned Scope
+              </p>
+              <p className="text-lg font-bold text-foreground mt-1">
+                {teacher.assignedClasses.length} Class
+                {teacher.assignedClasses.length === 1 ? "" : "es"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {teacher.hasExplicitSubjectAssignments
+                  ? `${teacher.assignments.length} assigned subject(s)`
+                  : teacher.homeroomClass
+                    ? "Form Teacher (all subjects)"
+                    : "Not assigned yet"}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-gold/15 text-primary">
+              <BookOpen className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase text-muted-foreground">
+                Active Session
+              </p>
+              {activeSession ? (
+                <>
+                  <p className="text-lg font-bold text-foreground mt-1 truncate">
+                    {activeSession.year}
+                  </p>
+                  <Badge variant="success" className="mt-1">
+                    {formatTerm(activeSession.term)}
+                  </Badge>
+                </>
+              ) : (
+                <p className="text-sm font-semibold text-destructive mt-1">
+                  None active
+                </p>
+              )}
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Assignments + Class Progress */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle className="text-base">
+              My Assigned Classes &amp; Subjects
+            </CardTitle>
+            <CardDescription>
+              Result uploads are automatically scoped to these assignments.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {teacher.homeroomClass && (
+              <div className="rounded-xl border border-success/30 bg-success/10 p-3.5 flex items-center gap-2.5 text-sm">
+                <ShieldCheck className="h-5 w-5 text-success shrink-0" />
+                <div>
+                  <p className="font-semibold text-foreground">
+                    Form Teacher — {teacher.homeroomClass}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    You can record Attendance, Social Behaviour, and Class
+                    Teacher comments for {teacher.homeroomClass}.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {teacher.assignments.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {teacher.assignments.map((a) => (
+                  <Badge key={a.id} variant="secondary" className="py-1 px-2.5">
+                    <strong>{a.className}</strong>: {a.subjectName}
+                  </Badge>
+                ))}
+              </div>
+            ) : teacher.homeroomClass ? (
+              <p className="text-xs text-muted-foreground">
+                You currently have access to all valid subjects in{" "}
+                <strong>{teacher.homeroomClass}</strong>.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No classes or subjects have been assigned to your account yet.
+                Please contact the Administrator.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle className="text-base">Class Upload Progress</CardTitle>
+            <CardDescription>
+              Students with compiled results in the active session
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {classProgress.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No assigned classes to track yet.
+              </p>
+            ) : (
+              classProgress.map((c) => (
+                <div key={c.className} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-foreground">
+                      {c.className}
                     </span>
-                    <span className="text-[#8B5E3C]/50 ml-2 text-xs">{s.studentId}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      <strong className="text-foreground">{c.uploaded}</strong>{" "}
+                      / {c.total} ({c.pct}%)
+                    </span>
+                  </div>
+                  <Progress value={c.pct} />
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Uploads in Assigned Classes */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base">
+              Recently Compiled Students
+            </CardTitle>
+            <CardDescription>
+              Updates reflect immediately in the Admin Dashboard as well.
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/teacher-portal/students">View All Students</Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {uploadedSummaries.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+              No results uploaded for the active session yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {uploadedSummaries.slice(0, 8).map((item) => (
+                <div
+                  key={item.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="font-semibold text-sm text-foreground">
+                      {item.student.firstName} {item.student.lastName}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.student.class} ·{" "}
+                      <span className="font-mono">
+                        {item.student.studentId}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="success">
+                      Avg: {formatScore(item.percentageAvg, "%")}
+                    </Badge>
+                    <Button asChild size="sm" variant="ghost">
+                      <Link
+                        href={`/teacher-portal/students/${item.student.studentId}`}
+                        className="gap-1"
+                      >
+                        Profile
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
                   </div>
                 </div>
-                <span className="text-xs text-[#8B5E3C]/40 sm:flex-shrink-0 pl-10 sm:pl-0">
-                  {new Date(s.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

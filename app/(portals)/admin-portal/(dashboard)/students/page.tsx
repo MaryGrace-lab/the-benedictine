@@ -1,33 +1,30 @@
-// ──────────────────────────────────────────────
-// View Students Page — Server Component
-// Fetches students on the server via Prisma.
-// Uses Suspense for loading state.
-// ──────────────────────────────────────────────
-
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
 import ViewStudentsClient from "./ViewStudentsClient";
 
 export const dynamic = "force-dynamic";
 
-function StudentsLoading() {
-  return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-slate-200 rounded w-48"></div>
-          <div className="h-4 bg-slate-200 rounded w-64"></div>
-          <div className="h-12 bg-slate-200 rounded-xl"></div>
-          <div className="h-96 bg-slate-200 rounded-xl"></div>
-        </div>
-      </div>
-    </div>
-  );
-}
+export default async function AdminStudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ class?: string }>;
+}) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    redirect("/admin-portal/login");
+  }
 
-export default async function ViewStudentsPage() {
+  const params = await searchParams;
+  const initialClassFilter = params.class || "";
+
+  const activeSession = await prisma.academicSession.findFirst({
+    where: { isActive: true },
+    select: { id: true, year: true, term: true },
+  });
+
   const students = await prisma.student.findMany({
-    orderBy: [{ class: "asc" }, { lastName: "asc" }],
+    orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
     select: {
       id: true,
       studentId: true,
@@ -39,12 +36,44 @@ export default async function ViewStudentsPage() {
       guardianName: true,
       guardianPhone: true,
       createdAt: true,
+      ...(activeSession
+        ? {
+            resultSummaries: {
+              where: { sessionId: activeSession.id },
+              select: { percentageAvg: true },
+              take: 1,
+            },
+          }
+        : {}),
     },
   });
 
+  const formatted = students.map((s) => {
+    const summaries =
+      "resultSummaries" in s && Array.isArray(s.resultSummaries)
+        ? (s.resultSummaries as { percentageAvg: number | null }[])
+        : [];
+    return {
+      id: s.id,
+      studentId: s.studentId,
+      firstName: s.firstName,
+      lastName: s.lastName,
+      gender: s.gender,
+      class: s.class,
+      studentType: s.studentType,
+      guardianName: s.guardianName,
+      guardianPhone: s.guardianPhone,
+      createdAt: s.createdAt.toISOString(),
+      hasActiveResult: summaries.length > 0,
+      activeAverage: summaries[0]?.percentageAvg ?? null,
+    };
+  });
+
   return (
-    <Suspense fallback={<StudentsLoading />}>
-      <ViewStudentsClient initialStudents={students} />
-    </Suspense>
+    <ViewStudentsClient
+      initialStudents={formatted}
+      initialClassFilter={initialClassFilter}
+      activeSession={activeSession}
+    />
   );
 }

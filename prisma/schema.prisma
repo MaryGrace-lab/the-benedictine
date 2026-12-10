@@ -68,16 +68,33 @@ enum ApplicationStatus {
 // ── Models ──
 
 model User {
-  id            String   @id @default(cuid())
-  name          String
-  email         String   @unique
-  password      String
-  role          Role
-  assignedClass String? // For TEACHER role only
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                String              @id @default(cuid())
+  name              String
+  email             String              @unique
+  password          String
+  role              Role
+  assignedClass     String?             // Optional Homeroom / Class Teacher class (attendance, behaviour, class comment)
+  assignments       TeacherAssignment[] // Specific (className, subjectId) assignments for TEACHER role
+  uploadedResults   Result[]            @relation("ResultUploadedBy")
+  uploadedSummaries ResultSummary[]     @relation("SummaryUploadedBy")
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   @@index([email])
+}
+
+model TeacherAssignment {
+  id        String   @id @default(cuid())
+  teacher   User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  teacherId String
+  className String   // e.g. "JSS 1", "SSS 2"
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subjectId String
+  createdAt DateTime @default(now())
+
+  @@unique([teacherId, className, subjectId])
+  @@index([teacherId, className])
+  @@index([className, subjectId])
 }
 
 model AcademicSession {
@@ -124,24 +141,27 @@ model Student {
 }
 
 model Subject {
-  id      String   @id @default(cuid())
-  name    String
-  level   String   @default("JSS") // JSS, SSS
-  stream  String? // SCIENCE, ART, COMMERCIAL, ALL
-  results Result[]
+  id                 String              @id @default(cuid())
+  name               String
+  level              String              @default("JSS") // JSS, SSS
+  stream             String?             // SCIENCE, ART, COMMERCIAL, ALL
+  results            Result[]
+  teacherAssignments TeacherAssignment[]
 
   @@unique([name, level, stream])
   @@index([level, stream])
 }
 
 model Result {
-  id        String          @id @default(cuid())
-  student   Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  studentId String
-  subject   Subject         @relation(fields: [subjectId], references: [id])
-  subjectId String
-  session   AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  sessionId String
+  id           String          @id @default(cuid())
+  student      Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId    String
+  subject      Subject         @relation(fields: [subjectId], references: [id])
+  subjectId    String
+  session      AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId    String
+  uploadedBy   User?           @relation("ResultUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedById String?
 
   firstTest  Float?
   secondTest Float?
@@ -155,6 +175,7 @@ model Result {
   @@unique([studentId, subjectId, sessionId])
   @@index([studentId, sessionId])
   @@index([subjectId])
+  @@index([uploadedById])
 }
 
 model SocialBehaviour {
@@ -211,11 +232,13 @@ model Attendance {
 }
 
 model ResultSummary {
-  id        String          @id @default(cuid())
-  student   Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  studentId String
-  session   AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  sessionId String
+  id           String          @id @default(cuid())
+  student      Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId    String
+  session      AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId    String
+  uploadedBy   User?           @relation("SummaryUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedById String?
 
   noInClass  Int?
   evaluation Evaluation?
@@ -237,6 +260,7 @@ model ResultSummary {
   updatedAt DateTime @updatedAt
 
   @@unique([studentId, sessionId])
+  @@index([uploadedById])
 }
 
 model AdmissionApplication {

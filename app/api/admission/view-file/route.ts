@@ -33,7 +33,18 @@ export async function GET(request: NextRequest) {
     // If parsing fails, use the whole fileUrl as a fallback (unlikely to work)
   }
 
-  // Initialize Supabase with the service role key (server‑side only)
+  // Strictly normalize and validate path to prevent traversal
+  const normalizedPath = decodeURIComponent(relativePath).replace(/^\/+/, "");
+  if (
+    !normalizedPath ||
+    normalizedPath.includes("..") ||
+    normalizedPath.includes("\\") ||
+    !normalizedPath.startsWith("admissions/")
+  ) {
+    return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
+  }
+
+  // Initialize Supabase with the service role key (server-side only)
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -43,19 +54,23 @@ export async function GET(request: NextRequest) {
   // Download the file from the bucket
   const { data, error } = await supabase.storage
     .from("admission-documents")
-    .download(relativePath);
+    .download(normalizedPath);
 
   if (error) {
     console.error("File download error:", error);
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
 
-  // Return the file directly
+  const rawName = normalizedPath.split("/").pop() || "document";
+  const safeFilename = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+  // Serve sensitive admission documents privately with no shared caching
   return new NextResponse(data, {
     headers: {
       "Content-Type": data.type || "application/octet-stream",
-      "Content-Disposition": `inline; filename="${relativePath.split('/').pop()}"`,
-      "Cache-Control": "public, max-age=3600",
+      "Content-Disposition": `inline; filename="${safeFilename}"`,
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

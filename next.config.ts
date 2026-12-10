@@ -45,7 +45,20 @@ const nextConfig: NextConfig = {
           headers: [
             {
               key: "Cache-Control",
-              value: "public, max-age=86400",
+              value: "public, max-age=3600, must-revalidate",
+            },
+          ],
+        },
+        {
+          source: "/sw.js",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "no-cache, no-store, must-revalidate",
+            },
+            {
+              key: "Service-Worker-Allowed",
+              value: "/",
             },
           ],
         },

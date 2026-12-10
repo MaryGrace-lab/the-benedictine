@@ -1,38 +1,52 @@
 // app/api/sessions/create/route.ts
-// ──────────────────────────────────────────────
-// Create Session API — Admin Only
-// ──────────────────────────────────────────────
-
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { revalidateAllPortals } from "@/lib/revalidation";
 import { Term } from "@prisma/client";
+import { z } from "zod";
+
+const CreateSessionSchema = z.object({
+  year: z
+    .string()
+    .trim()
+    .regex(/^\d{4}\/\d{4}$/, "Year must follow YYYY/YYYY format (e.g. 2025/2026)"),
+  term: z.enum(["FIRST", "SECOND", "THIRD"]),
+  isActive: z.boolean().optional().default(false),
+});
 
 export async function POST(req: Request) {
   try {
-    const adminSession = await getAdminFromSession();
-
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    const admin = await getAuthenticatedAdmin();
+    if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { year, term, isActive } = await req.json();
+    const body = await req.json();
+    const parsed = CreateSessionSchema.safeParse({
+      ...body,
+      term:
+        typeof body.term === "string"
+          ? body.term.toUpperCase().trim()
+          : body.term,
+    });
 
-    if (!year || !term) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Year and term are required" },
+        { error: parsed.error.issues[0]?.message || "Invalid session data" },
         { status: 400 }
       );
     }
 
-    const validTerms: Term[] = ["FIRST", "SECOND", "THIRD"];
-    const normalizedTerm = term.toUpperCase().trim() as Term;
+    const { year, term, isActive } = parsed.data;
 
-    if (!validTerms.includes(normalizedTerm)) {
+    const existing = await prisma.academicSession.findFirst({
+      where: { year, term: term as Term },
+    });
+    if (existing) {
       return NextResponse.json(
-        { error: "Term must be FIRST, SECOND, or THIRD" },
-        { status: 400 }
+        { error: `Session ${year} (${term} Term) already exists.` },
+        { status: 409 }
       );
     }
 
@@ -45,11 +59,13 @@ export async function POST(req: Request) {
 
     const session = await prisma.academicSession.create({
       data: {
-        year: year.trim(),
-        term: normalizedTerm,
-        isActive: !!isActive,
+        year,
+        term: term as Term,
+        isActive,
       },
     });
+
+    revalidateAllPortals();
 
     return NextResponse.json({
       success: true,
@@ -58,9 +74,22 @@ export async function POST(req: Request) {
         year: session.year,
         term: session.term,
         isActive: session.isActive,
+        createdAt: session.createdAt,
+        _count: { results: 0, resultSummaries: 0 },
       },
     });
-  } catch (error) {
+  } catch (error: unknown) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "This academic session and term already exists." },
+        { status: 409 }
+      );
+    }
     console.error("Session creation error:", error);
     return NextResponse.json(
       { error: "Failed to create session" },

@@ -1,28 +1,27 @@
-// ──────────────────────────────────────────────
-// Student Profile Page — Server Component
-// Fetches student details and result history.
-// Uses a catch-all route to support IDs with slashes.
-// ──────────────────────────────────────────────
-
+import { redirect, notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
-import StudentProfileClient from "./StudentProfileClient";
-
-interface Props {
-  params: Promise<{ studentId: string[] }>;
-}
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { StaffStudentProfileClient } from "@/components/portals/StaffStudentProfileClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudentProfilePage({ params }: Props) {
-  const { studentId: parts } = await params;
-  const studentId = Array.isArray(parts) ? parts.join("/") : parts;
+export default async function AdminStudentProfilePage({
+  params,
+}: {
+  params: Promise<{ studentId: string[] }>;
+}) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) redirect("/admin-portal/login");
+
+  const { studentId: segments } = await params;
+  const studentId = decodeURIComponent(segments.join("/"));
 
   const student = await prisma.student.findUnique({
     where: { studentId },
     select: {
       id: true,
       studentId: true,
+      schoolId: true,
       firstName: true,
       lastName: true,
       gender: true,
@@ -30,66 +29,48 @@ export default async function StudentProfilePage({ params }: Props) {
       studentType: true,
       guardianName: true,
       guardianPhone: true,
-      createdAt: true,
     },
   });
 
-  if (!student) notFound();
+  if (!student) {
+    notFound();
+  }
 
-  const resultHistory = await prisma.resultSummary.findMany({
+  const summaries = await prisma.resultSummary.findMany({
     where: { studentId: student.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: { updatedAt: "desc" },
     include: {
-      session: { select: { year: true, term: true, isActive: true } },
+      session: { select: { id: true, year: true, term: true, isActive: true } },
+      uploadedBy: { select: { name: true } },
     },
   });
 
-  const sessionIds: string[] = resultHistory.map((r) => r.sessionId);
-
-  const resultCounts = await prisma.result.groupBy({
-    by: ["sessionId"],
-    where: { studentId: student.id, sessionId: { in: sessionIds } },
-    _count: { id: true },
-  });
-
-  const countsMap: Record<string, number> = {};
-  resultCounts.forEach((r) => {
-    countsMap[r.sessionId] = r._count.id;
-  });
-
-  const history = resultHistory.map((r) => ({
-    id: r.id,
-    session: r.session,
-    totalCumulative: r.totalCumulative,
-    totalScore: r.totalScore,
-    percentageAvg: r.percentageAvg,
-    grade: r.percentageAvg
-      ? r.percentageAvg >= 90
-        ? "A"
-        : r.percentageAvg >= 70
-        ? "B"
-        : r.percentageAvg >= 50
-        ? "C"
-        : "F"
-      : null,
-    remark: r.remark,
-    subjects: countsMap[r.sessionId] || 0,
-    classTeacherComment: r.classTeacherComment,
-  }));
-
-  const bestPerformance = history.length > 0
-    ? Math.max(...history.map((h) => h.percentageAvg || 0))
-    : 0;
-
-  const latestPerformance = history.length > 0 ? history[0].percentageAvg : null;
+  const sessionIds = summaries.map((s) => s.sessionId);
+  const counts =
+    sessionIds.length > 0
+      ? await prisma.result.groupBy({
+          by: ["sessionId"],
+          where: { studentId: student.id, sessionId: { in: sessionIds } },
+          _count: { id: true },
+        })
+      : [];
+  const countsMap = new Map(counts.map((c) => [c.sessionId, c._count.id]));
 
   return (
-    <StudentProfileClient
+    <StaffStudentProfileClient
+      role="ADMIN"
       student={student}
-      history={history}
-      bestPerformance={bestPerformance}
-      latestPerformance={latestPerformance}
-      totalSessions={history.length}
+      history={summaries.map((s) => ({
+        sessionId: s.sessionId,
+        session: s.session,
+        totalCumulative: s.totalCumulative,
+        totalScore: s.totalScore,
+        percentageAvg: s.percentageAvg,
+        remark: s.remark,
+        subjectsCount: countsMap.get(s.sessionId) || 0,
+        uploadedBy: s.uploadedBy?.name ?? null,
+        updatedAt: s.updatedAt.toISOString(),
+      }))}
     />
   );
 }

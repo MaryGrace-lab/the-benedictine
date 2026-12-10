@@ -1,63 +1,144 @@
-// app/(portals)/admin-portal/(dashboard)/dashboard/page.tsx
-
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { SCHOOL_CLASSES } from "@/lib/constants";
 import DashboardClient from "./DashboardClient";
 
 export const dynamic = "force-dynamic";
+
 export default async function AdminDashboardPage() {
-  // Fetch data sequentially to avoid connection‑pool exhaustion.
-  // Each call uses one connection and frees it before the next begins.
-  const totalStudents = await prisma.student.count();
-  const totalResults = await prisma.result.count();
-  const totalTeachers = await prisma.user.count({ where: { role: "TEACHER" } });
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    redirect("/admin-portal/login");
+  }
 
-  const activeSession = await prisma.academicSession.findFirst({
-    where: { isActive: true },
-    select: { year: true, term: true },
+  const [
+    totalStudents,
+    totalTeachers,
+    activeSession,
+    classCounts,
+    recentSummaries,
+  ] = await Promise.all([
+    prisma.student.count(),
+    prisma.user.count({ where: { role: "TEACHER" } }),
+    prisma.academicSession.findFirst({
+      where: { isActive: true },
+      select: { id: true, year: true, term: true },
+    }),
+    prisma.student.groupBy({
+      by: ["class"],
+      _count: { id: true },
+    }),
+    prisma.resultSummary.findMany({
+      orderBy: { updatedAt: "desc" },
+      take: 15,
+      include: {
+        student: {
+          select: {
+            id: true,
+            studentId: true,
+            firstName: true,
+            lastName: true,
+            class: true,
+          },
+        },
+        session: {
+          select: { id: true, year: true, term: true, isActive: true },
+        },
+        uploadedBy: {
+          select: { name: true, role: true },
+        },
+      },
+    }),
+  ]);
+
+  // Active session result completion tracking
+  let activeSessionUploadedCount = 0;
+  let uploadedByClassMap: Record<string, number> = {};
+  let pendingStudents: {
+    studentId: string;
+    name: string;
+    class: string;
+  }[] = [];
+
+  if (activeSession) {
+    const activeSummaries = await prisma.resultSummary.findMany({
+      where: { sessionId: activeSession.id },
+      select: {
+        studentId: true,
+        student: { select: { class: true } },
+      },
+    });
+
+    activeSessionUploadedCount = activeSummaries.length;
+    const uploadedStudentDbIds = new Set<string>();
+    uploadedByClassMap = {};
+
+    for (const s of activeSummaries) {
+      uploadedStudentDbIds.add(s.studentId);
+      const cls = s.student.class;
+      uploadedByClassMap[cls] = (uploadedByClassMap[cls] || 0) + 1;
+    }
+
+    const pending = await prisma.student.findMany({
+      where:
+        uploadedStudentDbIds.size > 0
+          ? { id: { notIn: Array.from(uploadedStudentDbIds) } }
+          : undefined,
+      orderBy: [{ class: "asc" }, { lastName: "asc" }],
+      take: 25,
+      select: { studentId: true, firstName: true, lastName: true, class: true },
+    });
+
+    pendingStudents = pending.map((p) => ({
+      studentId: p.studentId,
+      name: `${p.firstName} ${p.lastName}`,
+      class: p.class,
+    }));
+  }
+
+  const classCountMap = new Map(classCounts.map((c) => [c.class, c._count.id]));
+  const classBreakdown = SCHOOL_CLASSES.map((cls) => {
+    const total = classCountMap.get(cls) || 0;
+    const uploaded = uploadedByClassMap[cls] || 0;
+    return {
+      className: cls,
+      totalStudents: total,
+      uploadedStudents: uploaded,
+      completionPct: total > 0 ? Math.round((uploaded / total) * 100) : 0,
+    };
   });
 
-  const studentsByClass = await prisma.student.groupBy({
-    by: ["class"],
-    _count: { id: true },
-    orderBy: { class: "asc" },
-  });
-
-  const recentStudents = await prisma.student.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 4,
-    select: { firstName: true, lastName: true, class: true, studentId: true, createdAt: true },
-  });
-
-  const recentResults = await prisma.resultSummary.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 4,
-    select: {
-      percentageAvg: true, remark: true, createdAt: true,
-      student: { select: { firstName: true, lastName: true } },
-      session: { select: { year: true, term: true } },
-    },
-  });
-
-  // Pass icon NAMES as strings, not components
-  const stats = [
-    { label: "Total Students", value: totalStudents, icon: "Users" },
-    { label: "Teachers", value: totalTeachers, icon: "GraduationCap" },
-    { label: "Results Uploaded", value: totalResults, icon: "ClipboardList" },
-    { label: "Active Term", value: activeSession?.term || "—", icon: "BarChart3" },
-  ];
-
-  const chartData = studentsByClass.map((item) => ({
-    name: item.class,
-    students: item._count.id,
+  const formattedRecent = recentSummaries.map((r) => ({
+    id: r.id,
+    studentId: r.student.studentId,
+    studentName: `${r.student.firstName} ${r.student.lastName}`,
+    studentClass: r.student.class,
+    sessionId: r.session.id,
+    sessionYear: r.session.year,
+    sessionTerm: r.session.term,
+    percentageAvg: r.percentageAvg,
+    uploadedByName: r.uploadedBy?.name ?? "Staff",
+    uploadedByRole: r.uploadedBy?.role ?? null,
+    updatedAt: r.updatedAt.toISOString(),
   }));
 
   return (
     <DashboardClient
-      stats={stats}
-      chartData={chartData}
+      adminName={admin.name}
+      stats={{
+        totalStudents,
+        totalTeachers,
+        activeSessionUploadedCount,
+        completionPct:
+          totalStudents > 0
+            ? Math.round((activeSessionUploadedCount / totalStudents) * 100)
+            : 0,
+      }}
       activeSession={activeSession}
-      recentStudents={recentStudents}
-      recentResults={recentResults}
+      classBreakdown={classBreakdown}
+      recentResults={formattedRecent}
+      pendingStudents={pendingStudents}
     />
   );
 }

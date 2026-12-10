@@ -1,22 +1,23 @@
-// app/(portals)/student-portal/(dashboard)/profile/page.tsx
-// ──────────────────────────────────────────────
-// Student Profile Page — Server Component
-// Read-only view of student information.
-// ──────────────────────────────────────────────
-
+import { redirect } from "next/navigation";
 import { getStudentFromSession } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
-import Link from "next/link";
 import {
   User,
   BookOpen,
   GraduationCap,
-  Calendar,
+  CalendarDays,
   Lock,
-  Shield,
-  ArrowLeft,
+  Phone,
 } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { formatTerm, formatStream } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -26,139 +27,138 @@ export default async function StudentProfilePage() {
     redirect("/student-portal/login");
   }
 
-  const student = await prisma.student.findUnique({
-    where: { studentId: sessionStudentId },
-    select: {
-      studentId: true,
-      firstName: true,
-      lastName: true,
-      class: true,
-      studentType: true,
-    },
-  });
+  const [student, activeSession] = await Promise.all([
+    prisma.student.findUnique({
+      where: { studentId: sessionStudentId },
+      select: {
+        studentId: true,
+        schoolId: true,
+        firstName: true,
+        lastName: true,
+        gender: true,
+        class: true,
+        studentType: true,
+        guardianName: true,
+        guardianPhone: true,
+      },
+    }),
+    prisma.academicSession.findFirst({
+      where: { isActive: true },
+      select: { year: true, term: true },
+    }),
+  ]);
 
   if (!student) {
     redirect("/student-portal/login");
   }
 
-  const activeSession = await prisma.academicSession.findFirst({
-    where: { isActive: true },
-    select: { year: true, term: true },
-  });
-
   const sessionLabel = activeSession
-    ? `${activeSession.year} — ${activeSession.term} Term`
-    : "Not yet assigned";
-
-  const departmentLabel = student.studentType
-    ? student.studentType.charAt(0) + student.studentType.slice(1).toLowerCase()
-    : "—";
+    ? `${activeSession.year} · ${formatTerm(activeSession.term)}`
+    : "Not assigned";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-[#3D1902]">👤 My Profile</h1>
-        <p className="text-sm text-[#8B5E3C]/60 mt-1">
-          Your personal and academic information
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          My Profile
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Your personal and academic registration details.
         </p>
       </div>
 
-      {/* Profile Header */}
-      <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-          {/* Avatar */}
-          <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-[#8B5E3C]/15 to-[#8B5E3C]/5 flex items-center justify-center flex-shrink-0 border border-[#8B5E3C]/10">
-            <span className="text-3xl font-black text-[#8B5E3C]">
-              {student.firstName[0]}
-              {student.lastName[0]}
-            </span>
+      <Card>
+        <CardContent className="pt-2 flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary text-2xl font-black border border-primary/20">
+            {student.firstName[0]}
+            {student.lastName[0]}
           </div>
-
-          {/* Name */}
-          <div className="flex-1 text-center sm:text-left">
-            <h2 className="text-xl sm:text-2xl font-bold text-[#3D1902]">
+          <div className="space-y-1.5">
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground">
               {student.firstName} {student.lastName}
             </h2>
-            <p className="text-sm text-[#8B5E3C]/60 mt-1 font-mono">
+            <p className="text-sm font-mono text-muted-foreground">
               {student.studentId}
             </p>
-            <div className="mt-3 inline-flex items-center gap-2 text-xs bg-[#8B5E3C]/10 text-[#8B5E3C] px-3 py-1 rounded-full font-semibold">
-              <Lock size={12} />
-              Read-only profile
+            <Badge variant="secondary" className="gap-1">
+              <Lock className="h-3 w-3" />
+              Verified School Record
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <GraduationCap className="h-4 w-4 text-primary" />
+            Academic Information
+          </CardTitle>
+          <CardDescription>
+            Contact the school office if any detail needs correction.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5" /> Card ID
+            </p>
+            <p className="font-mono font-semibold text-foreground mt-1">
+              {student.studentId}
+            </p>
+          </div>
+
+          {student.schoolId && (
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5" /> School ID
+              </p>
+              <p className="font-mono font-semibold text-foreground mt-1">
+                {student.schoolId}
+              </p>
             </div>
-          </div>
-        </div>
-      </div>
+          )}
 
-      {/* Academic Information */}
-      <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-5 sm:p-6">
-        <h3 className="font-bold text-[#3D1902] mb-4 flex items-center gap-2">
-          <GraduationCap size={18} />
-          Academic Information
-        </h3>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="p-3 bg-[#FAF7F2] rounded-xl">
-            <p className="text-xs text-[#8B5E3C]/60 mb-1 flex items-center gap-1">
-              <BookOpen size={12} /> Student ID
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5" /> Class
             </p>
-            <p className="text-sm font-semibold text-[#3D1902] font-mono">
-              {student.studentId}
+            <p className="font-semibold text-foreground mt-1">{student.class}</p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <GraduationCap className="h-3.5 w-3.5" /> Department
+            </p>
+            <p className="font-semibold text-foreground mt-1">
+              {student.studentType ? formatStream(student.studentType) : "General"}
             </p>
           </div>
 
-          <div className="p-3 bg-[#FAF7F2] rounded-xl">
-            <p className="text-xs text-[#8B5E3C]/60 mb-1 flex items-center gap-1">
-              <User size={12} /> Class
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5" /> Active Session
             </p>
-            <p className="text-sm font-semibold text-[#3D1902]">
-              {student.class}
-            </p>
+            <p className="font-semibold text-foreground mt-1">{sessionLabel}</p>
           </div>
 
-          <div className="p-3 bg-[#FAF7F2] rounded-xl">
-            <p className="text-xs text-[#8B5E3C]/60 mb-1 flex items-center gap-1">
-              <GraduationCap size={12} /> Department / Section
-            </p>
-            <p className="text-sm font-semibold text-[#3D1902]">
-              {departmentLabel}
-            </p>
-          </div>
-
-          <div className="p-3 bg-[#FAF7F2] rounded-xl">
-            <p className="text-xs text-[#8B5E3C]/60 mb-1 flex items-center gap-1">
-              <Calendar size={12} /> Current Session
-            </p>
-            <p className="text-sm font-semibold text-[#3D1902]">
-              {sessionLabel}
-            </p>
-          </div>
-        </div>
-
-        <p className="mt-4 text-xs text-[#8B5E3C]/50 text-center sm:text-left">
-          To update any of this information, please contact the school office.
-        </p>
-      </div>
-
-      {/* System Info */}
-      <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-5 sm:p-6">
-        <h3 className="font-bold text-[#3D1902] mb-3 flex items-center gap-2">
-          <Shield size={18} />
-          System Information
-        </h3>
-        <div className="text-sm text-[#8B5E3C]/70 space-y-1">
-          <p>• The Benedictine Academy Portal v1.0</p>
-          <p>• Secured with JWT authentication</p>
-          <p>• © {new Date().getFullYear()} The Benedictine Academy</p>
-        </div>
-      </div>
-
-      <Link
-        href="/student-portal/dashboard"
-        className="inline-flex items-center gap-1 py-3 text-sm font-bold text-[#8B5E3C] hover:text-[#3D1902] transition-colors"
-      >
-        <ArrowLeft size={16} /> Back to Dashboard
-      </Link>
+          {(student.guardianName || student.guardianPhone) && (
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5" /> Parent / Guardian
+              </p>
+              <p className="font-semibold text-foreground mt-1">
+                {student.guardianName || "—"}
+              </p>
+              {student.guardianPhone && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {student.guardianPhone}
+                </p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,38 +1,47 @@
-// ──────────────────────────────────────────────
-// Teacher Upload Page — Server Component
-// Fetches students and sessions on the server.
-// ──────────────────────────────────────────────
-
-import { prisma } from "@/lib/prisma";
-import { getTeacherFromSession } from "@/lib/jwt";
 import { redirect } from "next/navigation";
-import TeacherUploadClient from "./TeacherUploadClient";
+import { prisma } from "@/lib/prisma";
+import { getAuthenticatedTeacher } from "@/lib/teacher-auth";
+import { SingleResultEditor } from "@/components/portals/SingleResultEditor";
 
 export const dynamic = "force-dynamic";
-export default async function TeacherUploadPage() {
-  const session = await getTeacherFromSession();
 
-  if (!session || session.role !== "TEACHER") {
-    redirect("/teacher-portal/login");
-  }
+export default async function TeacherUploadResultsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ studentId?: string; sessionId?: string }>;
+}) {
+  const teacher = await getAuthenticatedTeacher();
+  if (!teacher) redirect("/teacher-portal/login");
 
-  const students = await prisma.student.findMany({
-    where: { class: session.assignedClass || "" },
-    orderBy: { lastName: "asc" },
-    select: {
-      id: true,
-      studentId: true,
-      firstName: true,
-      lastName: true,
-      class: true,
-      studentType: true,
-    },
-  });
+  const params = await searchParams;
+  const [students, sessions] = await Promise.all([
+    teacher.assignedClasses.length > 0
+      ? prisma.student.findMany({
+          where: { class: { in: teacher.assignedClasses } },
+          orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
+          select: {
+            studentId: true,
+            firstName: true,
+            lastName: true,
+            class: true,
+            studentType: true,
+          },
+        })
+      : Promise.resolve([]),
+    prisma.academicSession.findMany({
+      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+      select: { id: true, year: true, term: true, isActive: true },
+    }),
+  ]);
 
-  const sessions = await prisma.academicSession.findMany({
-    orderBy: { createdAt: "desc" },
-    select: { id: true, year: true, term: true },
-  });
-
-  return <TeacherUploadClient initialStudents={students} initialSessions={sessions} />;
+  return (
+    <SingleResultEditor
+      role="TEACHER"
+      mode="upload"
+      students={students}
+      sessions={sessions}
+      initialStudentId={params.studentId}
+      initialSessionId={params.sessionId}
+    />
+  );
 }

@@ -16,11 +16,11 @@ const JSS_SUBJECTS = [
   "English Language",
   "Mathematics",
   "Social Studies",
-  "Christian Religions Studies",
+  "Christian Religious Studies",
   "Quantitative Reasoning",
   "Verbal Reasoning",
   "Creative/ Fine Art",
-  "Hand- Writing",
+  "Handwriting",
   "Agric. Science",
   "Music",
   "Basic Science",
@@ -57,19 +57,26 @@ const SSS_SUBJECTS: { name: string; stream: string }[] = [
 ];
 
 async function seedAdmin() {
-  console.log("👤 Creating default admin user...");
-  const hashedPassword = await bcrypt.hash("TBA@dm1n_2025!Secure", 10);
+  console.log("Creating default admin user...");
+  const adminEmail =
+    process.env.SEED_ADMIN_EMAIL || "admin@thebenedictineacademyportal.com";
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminPassword) {
+    console.log("   Skipped admin creation (SEED_ADMIN_PASSWORD env var not set)\n");
+    return;
+  }
+  const hashedPassword = await bcrypt.hash(adminPassword, 10);
   await prisma.user.upsert({
-    where: { email: "admin@thebenedictineacademyportal.com" },
+    where: { email: adminEmail },
     update: {},
     create: {
       name: "Administrator",
-      email: "admin@thebenedictineacademyportal.com",
+      email: adminEmail,
       password: hashedPassword,
       role: Role.ADMIN,
-    } as any,
+    },
   });
-  console.log("   ✅ Admin created\n");
+  console.log("   Admin created\n");
 }
 
 async function seedSubjects() {
@@ -101,25 +108,27 @@ async function seedSession() {
 }
 
 async function seedStudent() {
-  console.log("🧑‍🎓 Creating sample student...");
+  console.log("Creating sample student...");
   const studentId = "BA-2025-0001";
-  const hashedPassword = await generateInitialStudentPassword("Okoro", studentId);
+  const { hashed, plaintext } = await generateInitialStudentPassword("Okoro", studentId);
 
-  await prisma.student.create({
-    data: {
+  await prisma.student.upsert({
+    where: { studentId },
+    update: {},
+    create: {
       studentId,
       firstName: "John",
       lastName: "Okoro",
       class: "JSS 1",
-      password: hashedPassword,
+      password: hashed,
       guardianName: "Mrs. Grace Okoro",
       guardianPhone: "+2348012345678",
-    } as any,
+    },
   });
 
-  console.log("   ✅ John Okoro - JSS 1");
-  console.log(`   Card ID: BA-2025-0001`);
-  console.log(`   Password: OKORO0001\n`);
+  console.log("   John Okoro - JSS 1");
+  console.log(`   Card ID: ${studentId}`);
+  console.log(`   Initial Password: ${plaintext}\n`);
 }
 
 async function main() {

@@ -1,33 +1,63 @@
-// ──────────────────────────────────────────────
-// Student Portal Layout — Server Component
-// Wraps all student dashboard pages with sidebar.
-// Mobile responsive with hamburger menu support.
-// Includes automatic inactivity logout.
-// ──────────────────────────────────────────────
-
 import type { Metadata } from "next";
-import StudentSidebar from "@/components/ui/StudentSidebar";
+import { redirect } from "next/navigation";
+import { getStudentFromSession } from "@/lib/jwt";
+import { prisma } from "@/lib/prisma";
+import { PortalShell, type PortalNavItem } from "@/components/portals/PortalShell";
 import InactivityLogout from "@/components/ui/InactivityLogout";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  title: "Student Portal — The Benedictine Academy",
-  description: "View your academic results, report cards, and account settings.",
+  title: {
+    default: "Student Portal — The Benedictine Academy",
+    template: "%s — Student Portal",
+  },
+  description: "View your academic results, report cards, profile, and account settings.",
 };
 
-export default function StudentPortalLayout({
+const STUDENT_NAV: PortalNavItem[] = [
+  { href: "/student-portal/dashboard", label: "Dashboard", icon: "dashboard", exact: true },
+  { href: "/student-portal/results", label: "My Results", icon: "results" },
+  { href: "/student-portal/profile", label: "My Profile", icon: "profile", exact: true },
+  { href: "/student-portal/settings", label: "Settings", icon: "settings", exact: true },
+];
+
+export default async function StudentPortalLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const sessionStudentId = await getStudentFromSession();
+  if (!sessionStudentId) {
+    redirect("/student-portal/login");
+  }
+
+  const student = await prisma.student.findUnique({
+    where: { studentId: sessionStudentId },
+    select: {
+      firstName: true,
+      lastName: true,
+      class: true,
+      studentId: true,
+    },
+  });
+
+  if (!student) {
+    redirect("/student-portal/login");
+  }
+
   return (
-    <div className="flex min-h-screen bg-[#FAF7F2]">
-      <StudentSidebar />
+    <>
       <InactivityLogout />
-      <main className="flex-1 w-full lg:ml-64 transition-all duration-300 p-4 sm:p-6 lg:p-8 pt-16 lg:pt-8">
-        <div className="max-w-7xl mx-auto">
-          {children}
-        </div>
-      </main>
-    </div>
+      <PortalShell
+        role="student"
+        portalTitle="Student Portal"
+        userName={`${student.firstName} ${student.lastName}`}
+        userBadge={`${student.class} · ${student.studentId}`}
+        navItems={STUDENT_NAV}
+      >
+        {children}
+      </PortalShell>
+    </>
   );
 }

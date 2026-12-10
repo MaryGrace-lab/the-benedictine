@@ -34,12 +34,10 @@ export function getPlaintextStudentPassword(
 }
 
 /**
- * Generates a random 4–6 digit PIN for a student.
+ * Generates a cryptographically secure 6-digit PIN for a student.
  */
 export function generateStudentPin(): string {
-  // 6-digit PIN with leading zeros preserved
-  const pin = Math.floor(100000 + Math.random() * 900000).toString();
-  return pin;
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 /**

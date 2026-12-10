@@ -1,14 +1,13 @@
-// ──────────────────────────────────────────────
 // Root Layout — Server Component
-// ──────────────────────────────────────────────
-
-// app/layout.tsx
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import PageTransition from "@/components/PageTransition";
 import StructuredData from "@/components/StructuredData";
-import { Toaster } from "react-hot-toast";
+import { Toaster as HotToaster } from "react-hot-toast";
+import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/components/portals/ThemeProvider";
+import { ServiceWorkerCleanup } from "@/components/portals/ServiceWorkerCleanup";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,48 +21,22 @@ export const metadata: Metadata = {
     template: "%s | The Benedictine Academy",
   },
   description:
-  "The Benedictine Academy",
-    // "The Benedictine Academy — Catholic Education Centre in Benin City, Edo State. ✓ Check exam results online ✓ Report cards ✓ Admission for next academic session is now open. Learning in Wisdom.",
+    "The Benedictine Academy — Catholic Education Centre in Benin City, Edo State. Check exam results online, report cards, and portal management.",
   keywords: [
-    // School name
     "The Benedictine Academy",
     "Benedictine Academy",
     "TBA Benin City",
-    
-    // Locations
     "Benin City",
     "Edo State",
     "Nigeria",
-    
-    // Education type
     "Catholic school",
     "Catholic education centre",
-    "Catholic nursery and primary school",
-    "Catholic secondary school",
-    
-    // Services
     "school results",
     "result checker",
     "student portal",
     "academic results",
     "report cards",
-    "exam scores",
-    
-    // Admission
-    "school admission",
-    "admission open",
-    "school fees",
-    "academic calendar",
-    
-    // Programs
-    "nursery education",
-    "primary education",
-    "secondary education",
-    "holistic education",
-    
-    // Brand
     "Learning in Wisdom",
-    "excellence and character",
   ],
   icons: {
     icon: "/favicon.ico",
@@ -93,7 +66,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1B3A5C",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#1A0C04" },
+  ],
 };
 
 export default function RootLayout({
@@ -102,11 +79,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} min-h-screen bg-[#FAF7F2] text-[#3D1902] antialiased`}>
-        <StructuredData />
-        <Toaster position="top-center" />
-        <PageTransition>{children}</PageTransition>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <body className="font-sans min-h-screen bg-background text-foreground antialiased">
+        <ThemeProvider>
+          <StructuredData />
+          <ServiceWorkerCleanup />
+          <SonnerToaster richColors position="top-center" />
+          <HotToaster position="top-center" />
+          <PageTransition>{children}</PageTransition>
+        </ThemeProvider>
       </body>
     </html>
   );

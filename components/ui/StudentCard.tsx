@@ -3,6 +3,17 @@
 import React, { useRef } from "react";
 import Image from "next/image";
 import { useReactToPrint } from "react-to-print";
+import { Printer, Download, GraduationCap, ShieldAlert, ClipboardList } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   studentName: string;
@@ -51,102 +62,133 @@ export default function StudentCard({
         link.download = `Student_Card_${studentId}.jpeg`;
         link.href = dataUrl;
         link.click();
+        toast.success("Student ID card image downloaded");
       } catch (error) {
         console.error("Image download failed:", error);
+        toast.error("Failed to download card image");
       }
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-        <div className="mb-4 text-center">
-          <h2 className="text-xl font-bold text-[#3D1902] flex items-center justify-center gap-2">
-            🎓 Student Result Checker Card
-          </h2>
-          <p className="text-xs text-[#8B5E3C] font-medium mt-1">
-            A5 Landscape — Fold in half for a compact A6 dual-sided card
-          </p>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <GraduationCap className="h-5 w-5 text-primary" />
+            Student Result Checker Card
+          </DialogTitle>
+          <DialogDescription>
+            A5 Landscape — Fold in half for a compact A6 dual-sided card.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="flex justify-center mb-6 overflow-x-auto p-2 bg-slate-50 rounded-xl border border-slate-200/60 shadow-inner">
+        <div className="flex justify-start sm:justify-center overflow-x-auto p-3 bg-muted/60 rounded-xl border border-border">
           <div
             ref={cardRef}
-            className="w-[594px] h-[420px] relative flex overflow-hidden bg-[#FAF7F2] select-none flex-shrink-0"
+            className="report-card-surface w-[594px] h-[420px] relative flex overflow-hidden bg-[#FAF7F2] select-none shrink-0 rounded-lg border border-[#8B5E3C]/20"
             style={{ boxSizing: "border-box" }}
           >
             {/* ── FRONT SIDE ── */}
             <div className="w-1/2 h-full relative p-4 flex flex-col justify-between box-border border-r border-dashed border-[#8B5E3C]/40 bg-gradient-to-b from-white via-[#FAF7F2]/30 to-white">
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
-                <Image src="/logo.jpg" alt="" width={240} height={240} className="object-contain" unoptimized />
-              </div>
-
               <div className="relative z-10 flex items-center gap-3">
-                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-white border border-[#8B5E3C]/20 p-1 flex-shrink-0 shadow-sm">
-                  <Image src="/logo.jpg" alt="School Logo" fill className="object-contain p-0.5 rounded-lg" unoptimized />
+                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-white border border-[#8B5E3C]/20 p-1 shrink-0 shadow-xs">
+                  <Image
+                    src="/logo.jpg"
+                    alt="School Logo"
+                    fill
+                    className="object-contain p-0.5 rounded-lg"
+                    unoptimized
+                  />
                 </div>
                 <div className="flex-1 text-left">
                   <h3 className="text-[11px] font-black text-[#3D1902] uppercase tracking-wider leading-tight">
                     The Benedictine Academy
                   </h3>
-                  <p className="text-[7px] font-bold text-[#8B5E3C] tracking-wide uppercase">Catholic Education Centre</p>
-                  <p className="text-[5.5px] text-slate-400 mt-0.5 line-clamp-1">37, Old Mechanic Road, Off Siluko Road, Egor, Benin City</p>
+                  <p className="text-[7px] font-bold text-[#8B5E3C] tracking-wide uppercase">
+                    Catholic Education Centre
+                  </p>
+                  <p className="text-[5.5px] text-[#6B5344] mt-0.5 line-clamp-1">
+                    37, Old Mechanic Road, Off Siluko Road, Egor, Benin City
+                  </p>
                 </div>
               </div>
 
               <div className="relative z-10 my-auto space-y-1.5">
-                <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 border border-[#8B5E3C]/10 shadow-sm flex flex-col">
-                  <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">Student Name</span>
-                  <span className="text-[11px] font-extrabold text-[#3D1902] truncate">{studentName}</span>
+                <div className="bg-white/90 rounded-lg p-2 border border-[#8B5E3C]/15 shadow-xs flex flex-col">
+                  <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
+                    Student Name
+                  </span>
+                  <span className="text-[11px] font-extrabold text-[#3D1902] truncate">
+                    {studentName}
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 border border-[#8B5E3C]/10 shadow-sm flex flex-col">
-                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">Class</span>
-                    <span className="text-[10px] font-bold text-[#3D1902] truncate">{studentClass}</span>
+                  <div className="bg-white/90 rounded-lg p-2 border border-[#8B5E3C]/15 shadow-xs flex flex-col">
+                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
+                      Class
+                    </span>
+                    <span className="text-[10px] font-bold text-[#3D1902] truncate">
+                      {studentClass}
+                    </span>
                   </div>
-                  <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 border border-[#8B5E3C]/10 shadow-sm flex flex-col">
-                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">Card ID</span>
-                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">{studentId}</span>
+                  <div className="bg-white/90 rounded-lg p-2 border border-[#8B5E3C]/15 shadow-xs flex flex-col">
+                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
+                      Card ID
+                    </span>
+                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">
+                      {studentId}
+                    </span>
                   </div>
                 </div>
 
                 {schoolId && (
-                  <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 border border-[#8B5E3C]/10 shadow-sm flex flex-col">
-                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">School ID</span>
-                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">{schoolId}</span>
+                  <div className="bg-white/90 rounded-lg p-2 border border-[#8B5E3C]/15 shadow-xs flex flex-col">
+                    <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
+                      School ID
+                    </span>
+                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">
+                      {schoolId}
+                    </span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  <div className="bg-gradient-to-r from-[#3D1902] to-[#5C2708] rounded-lg p-2 shadow-md flex flex-col border border-black/20">
-                    <span className="text-[6px] font-bold text-[#FAF7F2]/60 uppercase tracking-widest mb-0.5">Password</span>
-                    <span className="text-[10px] font-black text-white font-mono tracking-wider truncate">{password}</span>
+                  <div className="bg-gradient-to-r from-[#3D1902] to-[#5C2708] rounded-lg p-2 shadow-sm flex flex-col">
+                    <span className="text-[6px] font-bold text-[#FAF7F2]/70 uppercase tracking-widest mb-0.5">
+                      Password
+                    </span>
+                    <span className="text-[10px] font-black text-white font-mono tracking-wider truncate">
+                      {password}
+                    </span>
                   </div>
-                  <div className="bg-gradient-to-r from-[#8B5E3C] to-[#6B3F2C] rounded-lg p-2 shadow-md flex flex-col border border-black/20">
-                    <span className="text-[6px] font-bold text-[#FAF7F2]/80 uppercase tracking-widest mb-0.5">Result PIN</span>
-                    <span className="text-[11px] font-black text-white font-mono tracking-widest truncate">{pin}</span>
+                  <div className="bg-gradient-to-r from-[#8B5E3C] to-[#6B3F2C] rounded-lg p-2 shadow-sm flex flex-col">
+                    <span className="text-[6px] font-bold text-[#FAF7F2]/80 uppercase tracking-widest mb-0.5">
+                      Result PIN
+                    </span>
+                    <span className="text-[11px] font-black text-white font-mono tracking-widest truncate">
+                      {pin}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="relative z-10 pt-1.5 border-t border-[#8B5E3C]/15 flex items-center justify-between text-[6px] font-medium text-[#8B5E3C]/70">
-                <span className="font-bold tracking-tight">thebenedictineacademyportal.com</span>
-                <span className="text-[5px] text-slate-400">Learning in Wisdom • Est. 2017</span>
-              </div>
-
-              <div className="absolute bottom-1 right-2 text-[5px] font-bold text-[#8B5E3C]/30 bg-[#8B5E3C]/5 px-1 py-0.5 rounded uppercase tracking-widest pointer-events-none">
-                Front Side
+              <div className="relative z-10 pt-1.5 border-t border-[#8B5E3C]/15 flex items-center justify-between text-[6px] font-medium text-[#8B5E3C]/80">
+                <span className="font-bold tracking-tight">
+                  thebenedictineacademyportal.com
+                </span>
+                <span className="text-[5.5px] text-[#6B5344]">
+                  Learning in Wisdom
+                </span>
               </div>
             </div>
 
             {/* ── BACK SIDE ── */}
             <div className="w-1/2 h-full relative p-5 flex flex-col justify-between box-border bg-gradient-to-b from-white via-[#FAF7F2]/10 to-white">
               <div className="space-y-3">
-                <div className="flex items-center gap-1.5 justify-center bg-[#8B5E3C]/5 py-1 rounded-md border border-[#8B5E3C]/15">
-                  <span className="text-[9px]">📋</span>
+                <div className="flex items-center gap-1.5 justify-center bg-[#8B5E3C]/10 py-1.5 rounded-md border border-[#8B5E3C]/20">
+                  <ClipboardList className="h-3 w-3 text-[#8B5E3C]" />
                   <h4 className="text-[9px] font-extrabold text-[#3D1902] uppercase tracking-wider">
                     Portal Access Guide
                   </h4>
@@ -155,73 +197,74 @@ export default function StudentCard({
                 <div className="space-y-1.5">
                   {[
                     { num: "1", txt: <>Visit <strong>thebenedictineacademyportal.com</strong></> },
-                    { num: "2", txt: <>Click on <strong>Student Portal</strong></> },
+                    { num: "2", txt: <>Open the <strong>Student Portal</strong></> },
                     { num: "3", txt: <>Enter your <strong>Card ID</strong> and <strong>Password</strong>.</> },
-                    { num: "4", txt: <>For results, enter your <strong>Result PIN</strong> when prompted.</> },
-                    { num: "5", txt: <>Click <strong>Sign In</strong> to view and print your results.</> },
+                    { num: "4", txt: <>Enter your <strong>Result PIN</strong> to view report cards.</> },
+                    { num: "5", txt: <>Print or download your official PDF result.</> },
                   ].map((step) => (
-                    <div key={step.num} className="flex gap-2 items-start bg-white/50 p-1.5 rounded border border-slate-100 shadow-2xs">
-                      <span className="w-3.5 h-3.5 bg-[#8B5E3C] text-white rounded-md text-[7px] font-black flex items-center justify-center flex-shrink-0">
+                    <div
+                      key={step.num}
+                      className="flex gap-2 items-start bg-white p-1.5 rounded border border-[#8B5E3C]/10"
+                    >
+                      <span className="w-3.5 h-3.5 bg-[#8B5E3C] text-white rounded text-[7px] font-black flex items-center justify-center shrink-0">
                         {step.num}
                       </span>
-                      <span className="text-[7.5px] text-slate-700 leading-normal flex-1">{step.txt}</span>
+                      <span className="text-[7.5px] text-[#3D1902] leading-normal flex-1">
+                        {step.txt}
+                      </span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="bg-amber-50/70 border border-amber-200/60 rounded-lg p-2 space-y-1">
-                <h5 className="text-[7.5px] font-bold text-amber-800 uppercase tracking-wide flex items-center gap-1">
-                  ⚠️ Keep This Card Safe
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1">
+                <h5 className="text-[7.5px] font-bold text-amber-900 uppercase tracking-wide flex items-center gap-1">
+                  <ShieldAlert className="h-3 w-3" /> Keep This Card Safe
                 </h5>
                 <p className="text-[6.5px] text-amber-900/80 leading-relaxed">
-                  Do not share your Password or PIN with anyone. If you lose this card, contact the school office for a replacement.
+                  Do not share your Password or PIN with anyone. Contact the
+                  school office immediately if lost.
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-[5.5px] text-slate-400 leading-tight">
-                <p>37, Old Mechanic Road, Off Siluko Road, Egor, Benin City, Edo State, Nigeria</p>
-                <div className="flex justify-center gap-3 mt-1 font-bold text-[#8B5E3C]/50 uppercase tracking-widest">
-                  <span>Motto: Wisdom & Virtue</span>
-                  <span>•</span>
-                  <span>Secure Token Layer v3.0</span>
-                </div>
+              <div className="pt-2 border-t border-[#8B5E3C]/10 text-center text-[5.5px] text-[#6B5344]">
+                <p>
+                  37, Old Mechanic Road, Off Siluko Road, Egor, Benin City, Edo
+                  State, Nigeria
+                </p>
               </div>
-
-              <div className="absolute bottom-1 left-2 text-[5px] font-bold text-[#8B5E3C]/30 bg-[#8B5E3C]/5 px-1 py-0.5 rounded uppercase tracking-widest pointer-events-none">
-                Back Side
-              </div>
-            </div>
-
-            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 flex flex-col items-center justify-between py-2 pointer-events-none z-20">
-              <span className="text-[5px] font-bold text-[#8B5E3C]/40 bg-[#FAF7F2] px-1 border border-dashed border-[#8B5E3C]/30 rounded uppercase tracking-wider">✂️ Fold</span>
-              <div className="h-full w-[1px] border-l border-dashed border-[#8B5E3C]/20 my-1" />
-              <span className="text-[5px] font-bold text-[#8B5E3C]/40 bg-[#FAF7F2] px-1 border border-dashed border-[#8B5E3C]/30 rounded uppercase tracking-wider">✂️ Fold</span>
             </div>
           </div>
         </div>
 
-        <div className="flex gap-3 mt-2">
-          <button
-            onClick={() => handlePrint()}
-            className="flex-1 py-2.5 bg-[#8B5E3C] text-white rounded-xl font-bold hover:bg-[#6B3F2C] active:scale-[0.99] transition-all text-sm shadow-md"
-          >
-            🖨️ Print (A5)
-          </button>
-          <button
-            onClick={handleDownloadJPEG}
-            className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 active:scale-[0.99] transition-all text-sm shadow-md"
-          >
-            📥 Download Image
-          </button>
-          <button
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button
+            type="button"
+            variant="outline"
             onClick={onClose}
-            className="w-28 py-2.5 bg-slate-100 text-slate-600 rounded-xl font-semibold hover:bg-slate-200 transition-all text-sm"
+            className="w-full sm:w-auto"
           >
             Close
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleDownloadJPEG}
+            className="w-full sm:w-auto gap-1.5"
+          >
+            <Download className="h-4 w-4" />
+            Download Image
+          </Button>
+          <Button
+            type="button"
+            onClick={() => handlePrint()}
+            className="w-full sm:w-auto gap-1.5"
+          >
+            <Printer className="h-4 w-4" />
+            Print Card (A5)
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

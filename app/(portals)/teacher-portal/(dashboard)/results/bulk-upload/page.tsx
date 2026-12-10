@@ -1,37 +1,41 @@
-// ──────────────────────────────────────────────
-// Teacher Bulk Upload Page — Server Component
-// Fetches students and sessions on the server.
-// ──────────────────────────────────────────────
-
-import { prisma } from "@/lib/prisma";
-import { getTeacherFromSession } from "@/lib/jwt";
 import { redirect } from "next/navigation";
-import TeacherBulkUploadClient from "./TeacherBulkUploadClient";
+import { prisma } from "@/lib/prisma";
+import { getAuthenticatedTeacher } from "@/lib/teacher-auth";
+import { BulkResultUploader } from "@/components/portals/BulkResultUploader";
 
 export const dynamic = "force-dynamic";
+
 export default async function TeacherBulkUploadPage() {
-  const session = await getTeacherFromSession();
+  const teacher = await getAuthenticatedTeacher();
+  if (!teacher) redirect("/teacher-portal/login");
 
-  if (!session || session.role !== "TEACHER") {
-    redirect("/teacher-portal/login");
-  }
+  const [students, sessions] = await Promise.all([
+    teacher.assignedClasses.length > 0
+      ? prisma.student.findMany({
+          where: { class: { in: teacher.assignedClasses } },
+          orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
+          select: {
+            studentId: true,
+            firstName: true,
+            lastName: true,
+            class: true,
+            studentType: true,
+          },
+        })
+      : Promise.resolve([]),
+    prisma.academicSession.findMany({
+      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+      select: { id: true, year: true, term: true, isActive: true },
+    }),
+  ]);
 
-  const students = await prisma.student.findMany({
-    where: { class: session.assignedClass || "" },
-    orderBy: { lastName: "asc" },
-    select: {
-      studentId: true,
-      firstName: true,
-      lastName: true,
-      class: true,
-      studentType: true,
-    },
-  });
-
-  const sessions = await prisma.academicSession.findMany({
-    orderBy: { createdAt: "desc" },
-    select: { id: true, year: true, term: true },
-  });
-
-  return <TeacherBulkUploadClient initialStudents={students} initialSessions={sessions} />;
+  return (
+    <BulkResultUploader
+      role="TEACHER"
+      students={students}
+      sessions={sessions}
+      availableClasses={teacher.assignedClasses}
+      homeroomClass={teacher.homeroomClass}
+    />
+  );
 }
