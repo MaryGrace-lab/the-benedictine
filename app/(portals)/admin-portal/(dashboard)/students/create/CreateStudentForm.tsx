@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   CreditCard,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -103,10 +105,13 @@ export default function CreateStudentForm() {
   const [gender, setGender] = useState<string>("NONE");
   const [schoolId, setSchoolId] = useState("");
   const [studentId, setStudentId] = useState("");
-  const [studentClass, setStudentClass] = useState<string>("JSS 1");
+  const [studentClass, setStudentClass] = useState<string>("");
   const [studentType, setStudentType] = useState<string>("");
   const [guardianName, setGuardianName] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [createdCard, setCreatedCard] = useState<CreatedCardData | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
@@ -126,6 +131,26 @@ export default function CreateStudentForm() {
     e.preventDefault();
     if (!firstName.trim() || !lastName.trim() || !schoolId.trim() || !studentId.trim()) {
       toast.error("First name, last name, School ID, and Card ID are required.");
+      return;
+    }
+    if (!studentClass) {
+      toast.error("Please select a class.");
+      return;
+    }
+    if (
+      password &&
+      (password.length < 8 ||
+        !/[A-Z]/.test(password) ||
+        !/[a-z]/.test(password) ||
+        !/[0-9]/.test(password))
+    ) {
+      toast.error(
+        "Password must be at least 8 characters with an uppercase letter, a lowercase letter and a number."
+      );
+      return;
+    }
+    if (pin && !/^\d{4,6}$/.test(pin)) {
+      toast.error("PIN must be 4–6 digits.");
       return;
     }
     if (needsStream && !studentType) {
@@ -148,6 +173,8 @@ export default function CreateStudentForm() {
           studentType: needsStream ? studentType : null,
           guardianName: guardianName.trim() || null,
           guardianPhone: guardianPhone.trim() || null,
+          ...(password ? { password } : {}),
+          ...(pin ? { pin } : {}),
         }),
       });
       const data = await res.json();
@@ -173,9 +200,13 @@ export default function CreateStudentForm() {
       setGender("NONE");
       setSchoolId("");
       setStudentId("");
+      setStudentClass("");
       setStudentType("");
       setGuardianName("");
       setGuardianPhone("");
+      setPassword("");
+      setShowPassword(false);
+      setPin("");
       router.refresh();
     } catch {
       toast.error("Network error while creating student");
@@ -463,7 +494,7 @@ export default function CreateStudentForm() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Class</Label>
+                    <Label id="studentClassLabel">Class</Label>
                     <Select
                       value={studentClass}
                       onValueChange={(val) => {
@@ -472,8 +503,8 @@ export default function CreateStudentForm() {
                       }}
                       disabled={submitting}
                     >
-                      <SelectTrigger>
-                        <SelectValue />
+                      <SelectTrigger aria-labelledby="studentClassLabel">
+                        <SelectValue placeholder="Select Class" />
                       </SelectTrigger>
                       <SelectContent>
                         {SCHOOL_CLASSES.map((cls) => (
@@ -524,6 +555,67 @@ export default function CreateStudentForm() {
                       </Select>
                     </div>
                   )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="studentPassword">Password (Optional)</Label>
+                    <div className="relative">
+                      <Input
+                        id="studentPassword"
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Leave blank to auto-generate"
+                        autoComplete="new-password"
+                        maxLength={72}
+                        className="pr-10"
+                        aria-describedby="studentPasswordHelp"
+                        disabled={submitting}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-0.5 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        aria-pressed={showPassword}
+                        disabled={submitting}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                    <p id="studentPasswordHelp" className="text-xs text-muted-foreground">
+                      Min 8 characters, include uppercase &amp; number. Leave blank to
+                      auto-generate.
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="studentPin">PIN (Optional)</Label>
+                    <Input
+                      id="studentPin"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{4,6}"
+                      maxLength={6}
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                      placeholder="4–6 digits"
+                      autoComplete="off"
+                      className="font-mono"
+                      aria-describedby="studentPinHelp"
+                      disabled={submitting}
+                    />
+                    <p id="studentPinHelp" className="text-xs text-muted-foreground">
+                      Required by student to view results. Leave blank to
+                      auto-generate.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

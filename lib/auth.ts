@@ -11,11 +11,23 @@ export async function generateInitialStudentPassword(
   lastName: string,
   studentId: string
 ): Promise<{ hashed: string; plaintext: string }> {
-  const cleanLastName = lastName.trim().toUpperCase().replace(/[^A-Z]/g, "");
-  const lastFourDigits = studentId.trim().slice(-4);
-  const randomBytes = crypto.randomBytes(4);
-  const randomPart = randomBytes.toString("hex").slice(0, 4).toUpperCase();
-  const plaintext = `${cleanLastName}${lastFourDigits}${randomPart}`;
+  // Fully random (no surname or ID fragments). lastName/studentId are kept
+  // in the signature so existing callers do not change.
+  void lastName;
+  void studentId;
+  // Unambiguous characters only (no 0/O, 1/l/I) so it is easy to read off a card.
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const all = upper + lower + digits;
+  const pick = (set: string) => set[crypto.randomInt(set.length)];
+  const chars = [pick(upper), pick(lower), pick(digits)];
+  while (chars.length < 10) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  const plaintext = chars.join("");
   const hashed = await bcrypt.hash(plaintext, 10);
   return { hashed, plaintext };
 }
