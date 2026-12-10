@@ -3,7 +3,6 @@
 
 import React from 'react';
 import { useReducedMotion } from 'framer-motion';
-import dynamic from 'next/dynamic';
 
 // Import all components
 import AnnouncementBar from '@/components/ui/AnnouncementBar';
@@ -22,12 +21,6 @@ import type {
   HomeTestimonial,
 } from './_data/homepage';
 
-// Lazy load InstallPrompt
-const InstallPrompt = dynamic(
-  () => import('@/components/ui/InstallPrompt'),
-  { ssr: false }
-);
-
 interface HomePageClientProps {
   stats: HomeStat[];
   announcements: HomeAnnouncement[];
@@ -44,10 +37,7 @@ export default function HomePageClient({
   const shouldReduceMotion = useReducedMotion(); // returns boolean | null
 
   return (
-    <>
-      <InstallPrompt />
-
-      <div className="flex-1 overflow-x-clip">
+    <div className="flex-1 overflow-x-clip">
         <AnnouncementBar
           text="Admissions are now open for the 2026/2027 academic year."
           linkText="Details"
@@ -66,18 +56,22 @@ export default function HomePageClient({
         <GallerySection images={galleryImages} />
 
         {testimonials.length > 0 && (
-          <section className="py-16 bg-hero">
+          <section className="border-t border-border/60 bg-background py-16 md:py-20">
             <div className="content-container">
-              <h2 className="text-3xl font-display font-bold text-white text-center mb-12">
-                What People Say
-              </h2>
+              <div className="mx-auto mb-10 max-w-xl text-center">
+                <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-primary">
+                  Community Voices
+                </p>
+                <h2 className="font-display text-3xl font-bold text-foreground md:text-5xl">
+                  What People Say
+                </h2>
+              </div>
               <TestimonialCarousel testimonials={testimonials} />
             </div>
           </section>
         )}
 
         <CTASection />
-      </div>
-    </>
+    </div>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { X, Star, Share, Clock, Download } from "lucide-react";
+import { X, Share, Clock, Download } from "lucide-react";
 import Image from "next/image";
+import { Button } from "@/components/ui/button";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -24,6 +25,10 @@ const PORTAL_LOGIN_PATHS = [
   "/teacher-portal/login",
 ];
 
+/**
+ * In-flow PWA install banner rendered cleanly below the login Card
+ * so it never overlaps the Sign In button, contact info, or navigation links.
+ */
 export default function InstallPrompt() {
   const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] =
@@ -33,8 +38,8 @@ export default function InstallPrompt() {
   const [isStandalone, setIsStandalone] = useState(true);
   const [remindLater, setRemindLater] = useState(true);
 
-  const isPortalLoginPage = PORTAL_LOGIN_PATHS.some((path) =>
-    pathname === path || pathname?.startsWith(`${path}/`)
+  const isPortalLoginPage = PORTAL_LOGIN_PATHS.some(
+    (path) => pathname === path || pathname?.startsWith(`${path}/`)
   );
 
   // Hook 1: Detect standalone / installed PWA mode safely
@@ -53,7 +58,10 @@ export default function InstallPrompt() {
       const reminder = window.localStorage.getItem("install_prompt_reminder");
       if (reminder) {
         const remindTime = parseInt(reminder, 10);
-        if (!Number.isNaN(remindTime) && Date.now() - remindTime < 24 * 60 * 60 * 1000) {
+        if (
+          !Number.isNaN(remindTime) &&
+          Date.now() - remindTime < 24 * 60 * 60 * 1000
+        ) {
           setRemindLater(true);
           return;
         }
@@ -124,42 +132,51 @@ export default function InstallPrompt() {
 
   if (os === "ios") {
     return (
-      <div className="no-print fixed bottom-6 left-4 right-4 z-40 mx-auto max-w-sm md:max-w-md rounded-2xl bg-card text-card-foreground p-3.5 md:p-4 shadow-2xl border border-border animate-in slide-in-from-bottom">
+      <div
+        role="region"
+        aria-label="Install portal app"
+        className="no-print w-full rounded-2xl border border-border/80 bg-card/95 p-3.5 text-card-foreground shadow-xl backdrop-blur-md"
+      >
         <div className="flex items-start gap-3">
-          <div className="h-11 w-11 md:h-12 md:w-12 shrink-0 rounded-xl overflow-hidden shadow-sm border border-border">
+          <div className="size-10 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
             <Image
               src="/icons/icon-192x192.png"
-              alt="The Benedictine Academy"
-              width={48}
-              height={48}
-              className="w-full h-full object-cover"
+              alt=""
+              width={40}
+              height={40}
+              className="size-full object-cover"
             />
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-foreground text-xs sm:text-sm truncate">
-              Install The Benedictine Academy
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
+              Install Portal App
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Tap <Share className="inline h-3.5 w-3.5 mx-0.5" /> then{" "}
-              <strong>&ldquo;Add to Home Screen&rdquo;</strong>.
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Tap <Share className="mx-0.5 inline size-3.5" aria-hidden="true" />{" "}
+              then <strong>&ldquo;Add to Home Screen&rdquo;</strong> for quick
+              access.
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <button
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
               type="button"
-              onClick={handleClose}
-              className="w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              aria-label="Close install prompt"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleRemindLater}
-              className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+              className="h-7 px-2 text-xs text-muted-foreground"
             >
-              <Clock className="h-3 w-3" /> Later
-            </button>
+              Later
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={handleClose}
+              className="size-7 rounded-full text-muted-foreground"
+              aria-label="Dismiss install prompt"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       </div>
@@ -167,64 +184,63 @@ export default function InstallPrompt() {
   }
 
   return (
-    <div className="no-print fixed bottom-6 left-4 right-4 z-40 mx-auto max-w-sm md:max-w-md rounded-2xl bg-card text-card-foreground p-3.5 md:p-4 shadow-2xl border border-border animate-in slide-in-from-bottom">
-      <div className="relative flex items-center gap-3">
-        <div className="h-11 w-11 md:h-12 md:w-12 shrink-0 rounded-xl overflow-hidden shadow-sm border border-border">
+    <div
+      role="region"
+      aria-label="Install portal app"
+      className="no-print w-full rounded-2xl border border-border/80 bg-card/95 p-3.5 text-card-foreground shadow-xl backdrop-blur-md"
+    >
+      <div className="flex items-center gap-3">
+        <div className="size-10 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           <Image
             src="/icons/icon-192x192.png"
-            alt="The Benedictine Academy"
-            width={48}
-            height={48}
-            className="w-full h-full object-cover"
+            alt=""
+            width={40}
+            height={40}
+            className="size-full object-cover"
           />
         </div>
 
-        <div className="flex-1 min-w-0">
-          <p className="font-bold text-foreground text-xs sm:text-sm truncate">
-            The Benedictine Academy
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
+            Install Portal App
           </p>
-          <p className="text-[11px] text-muted-foreground">
-            Education &middot; Portal access
+          <p className="truncate text-[11px] text-muted-foreground">
+            One-tap access to The Benedictine Academy
           </p>
-          <div className="mt-0.5 flex items-center gap-0.5">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className="h-3 w-3 fill-brand-gold text-brand-gold"
-              />
-            ))}
-            <span className="ml-1 text-[11px] font-medium text-muted-foreground">
-              4.9
-            </span>
-          </div>
         </div>
 
-        <div className="flex flex-col items-end gap-1.5">
-          <button
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
             type="button"
+            size="sm"
             onClick={handleInstall}
-            className="inline-flex items-center gap-1.5 shrink-0 rounded-xl bg-primary text-primary-foreground px-3.5 py-2 text-xs font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all"
+            className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="size-3.5" aria-hidden="true" />
             Install
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleRemindLater}
-            className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+            title="Remind me tomorrow"
+            className="hidden h-8 gap-1 px-2 text-xs text-muted-foreground sm:inline-flex"
           >
-            <Clock className="h-3 w-3" /> Later
-          </button>
+            <Clock className="size-3" aria-hidden="true" />
+            Later
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleClose}
+            className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+            aria-label="Dismiss install prompt"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleClose}
-          className="absolute -top-5 -right-5 w-7 h-7 flex items-center justify-center bg-secondary border border-border rounded-full text-muted-foreground hover:text-foreground transition-colors shadow-sm"
-          aria-label="Close install prompt"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
       </div>
     </div>
   );
