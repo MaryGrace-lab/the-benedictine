@@ -7,6 +7,7 @@
 // Receives initial data as props from server.
 // ──────────────────────────────────────────────
 
+import { ArrowLeft } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
@@ -349,9 +350,10 @@ export default function TeacherBulkUploadClient({ initialStudents, initialSessio
             </button>
             <button
               onClick={() => router.push("/teacher-portal/dashboard")}
-              className="w-full py-3 bg-muted text-foreground rounded-xl font-semibold hover:bg-primary/10 transition-all"
+              className="inline-flex w-full items-center justify-center gap-1.5 py-3 bg-muted text-foreground rounded-xl font-semibold hover:bg-primary/10 transition-all"
             >
-              ← Back to Dashboard
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to Dashboard
             </button>
           </div>
         </div>

@@ -187,7 +187,7 @@ export default function StepDocuments() {
                       ) : isUploading ? (
                         "Uploading..."
                       ) : fileName ? (
-                        <span className="text-success">✓ {fileName}</span>
+                        <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{fileName}</span>
                       ) : (
                         "Click to upload"
                       )}

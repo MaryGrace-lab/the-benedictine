@@ -4,7 +4,7 @@
 import { useApplicationForm } from "../_hooks/useApplicationForm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User, Users, GraduationCap, Heart, FileText } from "lucide-react";
+import { User, Users, GraduationCap, Heart, FileText, Check, X, Minus } from "lucide-react";
 
 export default function StepReview() {
   const formData = useApplicationForm();
@@ -120,29 +120,29 @@ export default function StepReview() {
             </div>
             <div className="flex flex-wrap gap-2">
               {formData.documents.birthCertificate ? (
-                <Badge variant="success">Birth Certificate ✓</Badge>
+                <Badge variant="success" className="gap-1">Birth Certificate <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="destructive">Birth Certificate ✗</Badge>
+                <Badge variant="destructive" className="gap-1">Birth Certificate <X className="h-3 w-3" aria-label="missing" /></Badge>
               )}
               {formData.documents.passportPhoto ? (
-                <Badge variant="success">Passport Photo ✓</Badge>
+                <Badge variant="success" className="gap-1">Passport Photo <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="destructive">Passport Photo ✗</Badge>
+                <Badge variant="destructive" className="gap-1">Passport Photo <X className="h-3 w-3" aria-label="missing" /></Badge>
               )}
               {formData.documents.previousResult ? (
-                <Badge variant="success">Academic Results ✓</Badge>
+                <Badge variant="success" className="gap-1">Academic Results <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="warning">Academic Results —</Badge>
+                <Badge variant="warning" className="gap-1">Academic Results <Minus className="h-3 w-3" aria-label="not provided (optional)" /></Badge>
               )}
               {formData.documents.medicalReport ? (
-                <Badge variant="success">Medical Report ✓</Badge>
+                <Badge variant="success" className="gap-1">Medical Report <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="destructive">Medical Report ✗</Badge>
+                <Badge variant="destructive" className="gap-1">Medical Report <X className="h-3 w-3" aria-label="missing" /></Badge>
               )}
               {formData.documents.recommendationLetter ? (
-                <Badge variant="success">Recommendation ✓</Badge>
+                <Badge variant="success" className="gap-1">Recommendation <Check className="h-3 w-3" aria-label="uploaded" /></Badge>
               ) : (
-                <Badge variant="warning">Recommendation —</Badge>
+                <Badge variant="warning" className="gap-1">Recommendation <Minus className="h-3 w-3" aria-label="not provided (optional)" /></Badge>
               )}
             </div>
           </CardContent>
