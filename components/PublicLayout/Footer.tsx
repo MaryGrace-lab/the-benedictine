@@ -41,7 +41,7 @@ const portalOptions = [
 
 export default function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-hero pt-14 pb-8 text-hero-foreground/80">
+    <footer className="border-t border-white/10 bg-hero pt-14 pb-[calc(6rem+env(safe-area-inset-bottom))] text-hero-foreground/80">
       <div className="content-container">
         <div className="mb-12 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand & Mission */}
