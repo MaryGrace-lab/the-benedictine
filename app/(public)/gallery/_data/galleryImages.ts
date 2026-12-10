@@ -7,7 +7,7 @@ export interface GalleryImage {
 
 export const galleryImages: GalleryImage[] = [
   { id: 1, title: 'Main School Building', category: 'School', src: '/1.jpg' },
-  { id: 2, title: 'Science Laboratory', category: 'Academic', src: '/science.png' },
+  { id: 2, title: 'Science Laboratory', category: 'Academic', src: '/science.jpg' },
   { id: 3, title: 'Annual Excursion', category: 'Events', src: '/excursion1.jpg' },
   { id: 4, title: 'Annual Excursion', category: 'Events', src: '/excursion2.jpg' },
   { id: 5, title: 'Annual Excursion', category: 'Events', src: '/excursion3.jpg' },

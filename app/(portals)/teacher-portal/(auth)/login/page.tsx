@@ -66,6 +66,7 @@ export default function TeacherLoginPage() {
           src="/1.jpg"
           alt="The Benedictine Academy Campus"
           fill
+          sizes="100vw"
           className="object-cover"
           priority
         />

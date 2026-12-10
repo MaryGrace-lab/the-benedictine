@@ -69,6 +69,7 @@ export default function StudentLoginPage() {
           src="/1.jpg"
           alt="The Benedictine Academy Campus"
           fill
+          sizes="100vw"
           className="object-cover"
           priority
         />

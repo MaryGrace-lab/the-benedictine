@@ -61,8 +61,12 @@ const portalOptions = [
 ];
 
 /**
- * Non-modal navbar dropdown that opens on desktop hover (mouse/pen) AND supports
- * click/keyboard without locking body scroll or hiding the page scrollbar.
+ * Non-modal navbar dropdown that opens on desktop hover (mouse/pen) without
+ * conflicting with clicks:
+ * - Hovering previews the menu and closes smoothly when the pointer leaves.
+ * - Clicking while hover-previewing pins the menu open instead of slamming it shut.
+ * - A second click, clicking outside, pressing Escape, or picking a link closes it.
+ * - Touch and keyboard interactions work natively without hover interference.
  */
 function HoverNavDropdown({
   label,
@@ -74,7 +78,10 @@ function HoverNavDropdown({
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
   const closeTimerRef = React.useRef<number | null>(null);
+  const openedByHoverRef = React.useRef(false);
+  const pinnedRef = React.useRef(false);
   const closedByHoverRef = React.useRef(false);
 
   const clearTimer = () => {
@@ -86,20 +93,60 @@ function HoverNavDropdown({
 
   React.useEffect(() => () => clearTimer(), []);
 
+  const closeMenu = () => {
+    clearTimer();
+    openedByHoverRef.current = false;
+    pinnedRef.current = false;
+    setOpen(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    clearTimer();
+    if (!nextOpen) {
+      openedByHoverRef.current = false;
+      pinnedRef.current = false;
+      setOpen(false);
+      return;
+    }
+    // Opened via click, touch, or keyboard (not pointerenter)
+    if (!openedByHoverRef.current) {
+      pinnedRef.current = true;
+    }
+    setOpen(true);
+  };
+
   const handlePointerEnter = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") return;
     clearTimer();
     closedByHoverRef.current = false;
-    setOpen(true);
+    if (!open) {
+      openedByHoverRef.current = true;
+      pinnedRef.current = false;
+      setOpen(true);
+    }
   };
 
   const handlePointerLeave = (e: React.PointerEvent) => {
     if (e.pointerType === "touch") return;
+    // Keep open if the user explicitly clicked/pinned or opened via keyboard
+    if (pinnedRef.current) return;
     clearTimer();
     closeTimerRef.current = window.setTimeout(() => {
       closedByHoverRef.current = true;
+      openedByHoverRef.current = false;
       setOpen(false);
-    }, 120);
+    }, 140);
+  };
+
+  const handleTriggerPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    // If already open from hover preview, pin it open instead of letting Radix toggle it closed
+    if (open && openedByHoverRef.current && !pinnedRef.current) {
+      e.preventDefault();
+      clearTimer();
+      openedByHoverRef.current = false;
+      pinnedRef.current = true;
+    }
   };
 
   return (
@@ -108,9 +155,10 @@ function HoverNavDropdown({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
-      <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
+      <DropdownMenu modal={false} open={open} onOpenChange={handleOpenChange}>
+        <DropdownMenuTrigger asChild onPointerDown={handleTriggerPointerDown}>
           <Button
+            ref={triggerRef}
             variant="ghost"
             className={cn(
               "group h-auto gap-1 px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
@@ -129,6 +177,18 @@ function HoverNavDropdown({
           sideOffset={6}
           onPointerEnter={handlePointerEnter}
           onPointerLeave={handlePointerLeave}
+          onPointerDownOutside={(e) => {
+            const target = (e.detail.originalEvent.target ?? e.target) as Node | null;
+            if (target && triggerRef.current?.contains(target)) {
+              e.preventDefault();
+            }
+          }}
+          onFocusOutside={(e) => {
+            const target = (e.detail.originalEvent.target ?? e.target) as Node | null;
+            if (target && triggerRef.current?.contains(target)) {
+              e.preventDefault();
+            }
+          }}
           onCloseAutoFocus={(e) => {
             if (closedByHoverRef.current) {
               e.preventDefault();
@@ -137,10 +197,7 @@ function HoverNavDropdown({
           }}
           className="w-52"
         >
-          {children(() => {
-            clearTimer();
-            setOpen(false);
-          })}
+          {children(closeMenu)}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

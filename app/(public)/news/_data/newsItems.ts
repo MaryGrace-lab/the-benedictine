@@ -38,7 +38,7 @@ export const newsItems: NewsItem[] = [
     excerpt: "Teaching and learning continues alongside BECE Practical examinations for eligible students.",
     date: "May 18 – 22, 2026 (Week 4)",
     category: "Examination",
-    image: "/science.png"
+    image: "/science.jpg"
   },
   {
     id: 5,

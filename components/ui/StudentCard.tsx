@@ -97,6 +97,7 @@ export default function StudentCard({
                     src="/logo.jpg"
                     alt="School Logo"
                     fill
+                    sizes="48px"
                     className="object-contain p-0.5 rounded-lg"
                     unoptimized
                   />

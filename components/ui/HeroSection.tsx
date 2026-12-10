@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import heroCampusImg from "@/public/1.jpg";
 import { ArrowRight, BookOpen, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { HomeStat } from "@/app/(public)/_data/homepage";
@@ -23,9 +24,10 @@ export default function HeroSection({
     <section className="relative flex flex-col justify-between overflow-hidden bg-hero text-hero-foreground">
       {/* Campus Backdrop */}
       <Image
-        src="/1.jpg"
+        src={heroCampusImg}
         alt=""
         fill
+        placeholder="blur"
         className="object-cover object-center"
         priority
         loading="eager"
