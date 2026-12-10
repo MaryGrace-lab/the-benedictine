@@ -1,25 +1,52 @@
-// ──────────────────────────────────────────────
-// Admin Portal Layout — Server Component
-// Wraps all dashboard pages with sidebar navigation.
-// Login page is excluded via route group (auth).
-// ──────────────────────────────────────────────
-
 import type { Metadata } from "next";
-import AdminSidebar from "@/components/ui/AdminSidebar";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { PortalShell, type PortalNavItem } from "@/components/portals/PortalShell";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "The Benedictine Academy | Admin Portal",
-  description: "Enterprise School Management Workspace",
+  title: {
+    default: "Admin Portal — The Benedictine Academy",
+    template: "%s — Admin Portal",
+  },
+  description: "School administration, student records, and result management.",
 };
 
-export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
+const ADMIN_NAV: PortalNavItem[] = [
+  { href: "/admin-portal/dashboard", label: "Dashboard", icon: "dashboard", exact: true, group: "Overview" },
+  { href: "/admin-portal/students", label: "Students", icon: "students", exact: true, group: "Students" },
+  { href: "/admin-portal/students/create", label: "Add Students", icon: "add-student", exact: true, group: "Students" },
+  { href: "/admin-portal/results/upload", label: "Upload Results", icon: "upload", exact: true, group: "Results" },
+  { href: "/admin-portal/results/bulk-upload", label: "Bulk Results", icon: "bulk-upload", exact: true, group: "Results" },
+  { href: "/admin-portal/results/edit", label: "Edit Results", icon: "edit-results", exact: true, group: "Results" },
+  { href: "/admin-portal/sessions", label: "Sessions", icon: "sessions", exact: true, group: "Administration" },
+  { href: "/admin-portal/teachers", label: "Teachers", icon: "teachers", exact: true, group: "Administration" },
+  { href: "/admin-portal/admission", label: "Admissions", icon: "admissions", group: "Administration" },
+  { href: "/admin-portal/settings", label: "Settings", icon: "settings", exact: true, group: "Account" },
+];
+
+export default async function AdminDashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    redirect("/admin-portal/login");
+  }
+
   return (
-    <div className="flex min-h-screen bg-[#FAF7F2]">
-      <AdminSidebar />
-      {/* ml-64 for expanded sidebar, ml-20 for collapsed — handled by the sidebar itself */}
-      <main className="flex-1 overflow-x-hidden ml-64 transition-all duration-300">
-        {children}
-      </main>
-    </div>
+    <PortalShell
+      role="admin"
+      portalTitle="Admin Portal"
+      userName={admin.name}
+      userBadge="Administrator"
+      sidebarState={(await cookies()).get("sidebar_state")?.value}
+      navItems={ADMIN_NAV}
+    >
+      {children}
+    </PortalShell>
   );
 }

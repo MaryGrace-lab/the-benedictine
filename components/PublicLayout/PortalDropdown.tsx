@@ -1,3 +1,4 @@
+//components/PublicLayout/PortalDropdown.tsx
 "use client";
 
 import Link from "next/link";
@@ -19,7 +20,7 @@ const PortalDropdown = ({ isOpen, onMouseEnter, onMouseLeave }: PortalDropdownPr
     >
       <button 
         className={`flex items-center gap-1 px-3 py-2 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all ${
-          isOpen ? 'text-orange-600 bg-stone-50' : 'text-stone-600 hover:text-orange-600'
+          isOpen ? 'text-primary bg-muted' : 'text-muted-foreground hover:text-primary'
         }`}
       >
         Login Portal
@@ -27,12 +28,12 @@ const PortalDropdown = ({ isOpen, onMouseEnter, onMouseLeave }: PortalDropdownPr
       </button>
 
       {isOpen && (
-        <div className="absolute top-full right-0 w-48 py-2 mt-1 bg-white border border-stone-100 rounded-xl shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute top-full right-0 w-48 py-2 mt-1 bg-card border border-border rounded-xl shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
           {portalOptions.map((option) => (
             <Link
               key={option.name}
               href={option.href}
-              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-orange-50 hover:text-orange-600 transition-colors"
+              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
             >
               <option.icon className={`w-4 h-4 ${option.color}`} />
               {option.name}

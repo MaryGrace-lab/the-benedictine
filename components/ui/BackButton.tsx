@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 /**
  * BackButton - A reusable navigation button component.
@@ -16,11 +17,12 @@ export default function BackButton({ href, label }: { href: string; label: strin
 
   return (
     <button
+      type="button"
       onClick={() => router.push(href)}
-      className="w-full mt-4 py-3 text-slate-600 hover:text-slate-800 font-medium text-sm"
-      aria-label={label}
+      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 py-3 text-sm font-medium text-muted-foreground hover:text-foreground"
     >
-      ← {label}
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      {label}
     </button>
   );
 }

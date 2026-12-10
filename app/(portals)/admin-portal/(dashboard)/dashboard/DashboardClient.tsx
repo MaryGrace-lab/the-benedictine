@@ -1,263 +1,614 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Dashboard Client Component
-// Handles animations, chart, and interactive UI.
-// Receives all data as props from the server page.
-// Icons are passed as strings and resolved client-side.
-// ──────────────────────────────────────────────
-
-import { motion } from "framer-motion";
+import React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Upload,
   Users,
   GraduationCap,
-  ClipboardList,
-  BarChart3,
-  type LucideIcon,
+  CheckCircle2,
+  CalendarDays,
+  Upload,
+  UserPlus,
+  FileSpreadsheet,
+  FilePenLine,
+  RefreshCw,
+  Clock,
+  ArrowUpRight,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
+  ResponsiveContainer,
   BarChart,
   Bar,
   XAxis,
   YAxis,
-  CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
+  CartesianGrid,
 } from "recharts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatTerm, formatScore } from "@/lib/constants";
+import { calculateGrade } from "@/lib/grading";
 
-// Map icon names (strings) to actual Lucide components
-const iconMap: Record<string, LucideIcon> = {
-  users: Users,
-  graduationcap: GraduationCap,
-  clipboardlist: ClipboardList,
-  barchart3: BarChart3,
-};
+interface ClassBreakdown {
+  className: string;
+  totalStudents: number;
+  uploadedStudents: number;
+  completionPct: number;
+}
 
-// Type definitions for props
-type Stat = {
-  label: string;
-  value: string | number;
-  icon: string;
-};
-
-type ChartData = {
-  name: string;
-  students: number;
-};
-
-type RecentStudent = {
-  firstName: string;
-  lastName: string;
-  class: string;
+interface RecentResult {
+  id: string;
   studentId: string;
-  createdAt: Date;
-};
-
-type RecentResult = {
+  studentName: string;
+  studentClass: string;
+  sessionId: string;
+  sessionYear: string;
+  sessionTerm: string;
   percentageAvg: number | null;
-  remark: string | null;
-  student: { firstName: string; lastName: string };
-  session: { year: string; term: string };
-};
+  uploadedByName: string;
+  uploadedByRole: string | null;
+  updatedAt: string;
+}
 
-type Props = {
-  stats: Stat[];
-  chartData: ChartData[];
-  activeSession: { year: string; term: string } | null;
-  recentStudents: RecentStudent[];
+interface Props {
+  adminName: string;
+  stats: {
+    totalStudents: number;
+    totalTeachers: number;
+    activeSessionUploadedCount: number;
+    completionPct: number;
+  };
+  activeSession: { id: string; year: string; term: string } | null;
+  classBreakdown: ClassBreakdown[];
   recentResults: RecentResult[];
-};
+  pendingStudents: { studentId: string; name: string; class: string }[];
+}
+
+const PAGE_SIZE = 10;
+
+function usePagination<T>(items: T[]) {
+  const [page, setPage] = React.useState(1);
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  // Keep the page in range when the list shrinks after a refresh.
+  const current = Math.min(page, pageCount);
+  const start = (current - 1) * PAGE_SIZE;
+  return {
+    page: current,
+    pageCount,
+    setPage,
+    start,
+    rows: items.slice(start, start + PAGE_SIZE),
+    total: items.length,
+  };
+}
+
+function TablePagination({
+  page,
+  pageCount,
+  setPage,
+  start,
+  shown,
+  total,
+  label,
+}: {
+  page: number;
+  pageCount: number;
+  setPage: (p: number) => void;
+  start: number;
+  shown: number;
+  total: number;
+  label: string;
+}) {
+  if (total <= PAGE_SIZE) return null;
+  return (
+    <nav
+      aria-label={label}
+      className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row"
+    >
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        Showing {start + 1}–{start + shown} of {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPage(page - 1)}
+          disabled={page <= 1}
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">Previous</span>
+        </Button>
+        <span className="text-xs font-medium text-foreground tabular-nums">
+          Page {page} of {pageCount}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPage(page + 1)}
+          disabled={page >= pageCount}
+          aria-label="Next page"
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
+function getGradeVariant(avg: number | null): "success" | "default" | "warning" | "destructive" | "secondary" {
+  if (avg === null || avg === undefined) return "secondary";
+  const g = calculateGrade(avg);
+  if (g === "A") return "success";
+  if (g === "B") return "default";
+  if (g === "C") return "warning";
+  return "destructive";
+}
 
 export default function DashboardClient({
+  adminName,
   stats,
-  chartData,
   activeSession,
-  recentStudents,
+  classBreakdown,
   recentResults,
+  pendingStudents,
 }: Props) {
-  // Helper: safely get icon component from string name
-  const getIcon = (iconName: string): LucideIcon => {
-    return iconMap[iconName.toLowerCase()] || Users;
+  const router = useRouter();
+  const [refreshing, setRefreshing] = React.useState(false);
+  const recentPage = usePagination(recentResults);
+  const pendingPage = usePagination(pendingStudents);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setRefreshing(false), 500);
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="p-6"
-    >
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+    <div className="space-y-6">
+      {/* ── Welcome Header & Quick Actions ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#3D1902]">Admin Dashboard</h1>
-          <p className="text-sm text-[#8B5E3C]/60 mt-0.5">
-            {activeSession
-              ? `Active Session: ${activeSession.year} — ${activeSession.term} Term`
-              : "No Active Session Configured"}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Welcome back, {adminName}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Live overview of student enrollment, teacher result uploads, and
+            active term progress.
           </p>
         </div>
-        <Link
-          href="/admin-portal/results/upload"
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#8B5E3C] text-white rounded-xl text-sm font-bold hover:bg-[#6B3F2C] transition-all shadow-md shadow-[#8B5E3C]/20 active:scale-95"
-        >
-          <Upload size={16} />
-          Upload Results
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="gap-1.5"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Sync Now
+          </Button>
+          <Button asChild size="sm" className="gap-1.5">
+            <Link href="/admin-portal/students/create">
+              <UserPlus className="h-4 w-4" />
+              Add Students
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm" className="gap-1.5">
+            <Link href="/admin-portal/results/bulk-upload">
+              <FileSpreadsheet className="h-4 w-4" />
+              Bulk Upload
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      {/* ── Stat Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {stats.map((stat, i) => {
-          const IconComponent = getIcon(stat.icon);
-          return (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1, duration: 0.3 }}
-              className="bg-white rounded-2xl p-5 border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all duration-300 group"
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#8B5E3C]/10 text-[#8B5E3C] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <IconComponent size={20} />
-              </div>
-              <p className="text-2xl font-bold text-[#3D1902]">{stat.value}</p>
-              <p className="text-xs text-[#8B5E3C]/50 font-medium mt-0.5">
-                {stat.label}
+      {/* ── KPI Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Total Students
               </p>
-            </motion.div>
-          );
-        })}
-      </div>
+              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                {stats.totalStudents}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* ── Chart: Students by Class ── */}
-      <div className="bg-white rounded-2xl p-6 border border-[#8B5E3C]/10 shadow-sm mb-6">
-        <h2 className="text-lg font-bold text-[#3D1902] mb-4 flex items-center gap-2">
-          📊 Students by Class
-        </h2>
-        {chartData.length === 0 ? (
-          <p className="text-sm text-[#8B5E3C]/50 py-8 text-center">
-            No students registered yet.
-          </p>
-        ) : (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#8B5E3C15" />
-              <XAxis dataKey="name" stroke="#8B5E3C" fontSize={12} />
-              <YAxis stroke="#8B5E3C" fontSize={12} />
-              <Tooltip
-                contentStyle={{
-                  background: "#fff",
-                  border: "1px solid #8B5E3C20",
-                  borderRadius: "12px",
-                }}
-              />
-              <Bar dataKey="students" fill="#8B5E3C" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-
-      {/* ── Recent Activity ── */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Students */}
-        <div className="bg-white rounded-2xl p-6 border border-[#8B5E3C]/10 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-[#3D1902]">🆕 Recent Students</h2>
-            <Link
-              href="/admin-portal/students"
-              className="text-xs font-bold text-[#8B5E3C] hover:text-[#3D1902] transition-colors"
-            >
-              View All →
-            </Link>
-          </div>
-          {recentStudents.length === 0 ? (
-            <p className="text-sm text-[#8B5E3C]/50 py-4 text-center">
-              No students registered yet.
-            </p>
-          ) : (
+        <Card className="py-5">
+          <CardContent className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Active Term Uploaded
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                  {stats.activeSessionUploadedCount}
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {" "}
+                    / {stats.totalStudents}
+                  </span>
+                </p>
+              </div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-success/15 text-success">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+            </div>
             <div className="space-y-1">
-              {recentStudents.map((s, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-3 p-3 bg-[#FAF7F2] rounded-xl hover:bg-[#8B5E3C]/5 transition-colors"
+              <Progress value={stats.completionPct} />
+              <p className="text-[11px] text-muted-foreground">
+                {stats.completionPct}% of students have results compiled
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Active Teachers
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                {stats.totalTeachers}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-gold/15 text-primary">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Active Session
+              </p>
+              {activeSession ? (
+                <>
+                  <p className="text-lg sm:text-xl font-bold text-foreground mt-1 truncate">
+                    {activeSession.year}
+                  </p>
+                  <Badge variant="success" className="mt-1">
+                    {formatTerm(activeSession.term)}
+                  </Badge>
+                </>
+              ) : (
+                <p className="text-sm font-semibold text-destructive mt-1.5">
+                  No active session
+                </p>
+              )}
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Class Result Progress & Chart ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle className="text-base sm:text-lg">
+              Class Result Completion
+            </CardTitle>
+            <CardDescription>
+              {activeSession
+                ? `Enrolled students vs results uploaded for ${activeSession.year} (${formatTerm(activeSession.term)})`
+                : "Activate an academic session to track per-class upload progress"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={classBreakdown}
+                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
                 >
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8B5E3C]/20 to-[#8B5E3C]/10 flex items-center justify-center text-sm font-black text-[#8B5E3C] flex-shrink-0">
-                    {s.firstName[0]}
-                    {s.lastName[0]}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-[#3D1902] truncate">
-                      {s.firstName} {s.lastName}
-                    </p>
-                    <p className="text-[10px] text-[#8B5E3C]/50 font-medium">
-                      {s.class} • {s.studentId}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                  <XAxis
+                    dataKey="className"
+                    tick={{ fontSize: 12 }}
+                    className="fill-muted-foreground"
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 12 }}
+                    className="fill-muted-foreground"
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--card)",
+                      borderColor: "var(--border)",
+                      borderRadius: "12px",
+                      color: "var(--foreground)",
+                    }}
+                  />
+                  <Bar
+                    dataKey="totalStudents"
+                    name="Enrolled"
+                    fill="var(--chart-2)"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="uploadedStudents"
+                    name="Results Uploaded"
+                    fill="var(--chart-1)"
+                    radius={[6, 6, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          )}
-        </div>
+          </CardContent>
+        </Card>
 
-        {/* Recent Results */}
-        <div className="bg-white rounded-2xl p-6 border border-[#8B5E3C]/10 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-[#3D1902]">📝 Recent Results</h2>
-            <Link
-              href="/admin-portal/results/upload"
-              className="text-xs font-bold text-[#8B5E3C] hover:text-[#3D1902] transition-colors"
-            >
-              Upload New →
-            </Link>
-          </div>
-          {recentResults.length === 0 ? (
-            <p className="text-sm text-[#8B5E3C]/50 py-4 text-center">
-              No results uploaded yet.
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {recentResults.map((r, i) => {
-                const avgScore = Number(r.percentageAvg || 0);
-                return (
-                  <div
-                    key={i}
-                    className="flex items-center justify-between p-3 bg-[#FAF7F2] rounded-xl hover:bg-[#8B5E3C]/5 transition-colors"
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle className="text-base sm:text-lg">
+              Per-Class Tracker
+            </CardTitle>
+            <CardDescription>
+              Real-time teacher &amp; admin upload coverage by class
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3.5">
+            {classBreakdown.map((item) => (
+              <div key={item.className} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <Link
+                    href={`/admin-portal/students?class=${encodeURIComponent(item.className)}`}
+                    className="font-semibold text-foreground hover:text-primary transition-colors"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#8B5E3C]/10 flex items-center justify-center text-sm font-bold text-[#8B5E3C] flex-shrink-0">
-                        {r.student.firstName[0]}
-                        {r.student.lastName[0]}
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-[#3D1902]">
-                          {r.student.firstName} {r.student.lastName}
-                        </p>
-                        <p className="text-[10px] text-[#8B5E3C]/50">
-                          {r.session.year} • {r.session.term}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-black px-3 py-1.5 rounded-xl ${
-                        avgScore >= 70
-                          ? "bg-emerald-100 text-emerald-700"
-                          : avgScore >= 50
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-rose-100 text-rose-700"
-                      }`}
-                    >
-                      {avgScore}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                    {item.className}
+                  </Link>
+                  <span className="text-muted-foreground tabular-nums">
+                    <strong className="text-foreground">
+                      {item.uploadedStudents}
+                    </strong>{" "}
+                    / {item.totalStudents} ({item.completionPct}%)
+                  </span>
+                </div>
+                <Progress value={item.completionPct} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       </div>
-    </motion.div>
+
+      {/* ── Uploaded Results Feed & Pending Tracker ── */}
+      <Card>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base sm:text-lg">
+              Result Upload Tracking
+            </CardTitle>
+            <CardDescription>
+              Automatically updates whenever teachers or admins upload or edit
+              student results.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href="/admin-portal/results/upload">
+                <Upload className="h-3.5 w-3.5" />
+                Upload Single
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href="/admin-portal/results/edit">
+                <FilePenLine className="h-3.5 w-3.5" />
+                Edit Results
+              </Link>
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <Tabs defaultValue="uploaded">
+            <TabsList className="w-full sm:w-auto">
+              <TabsTrigger value="uploaded" className="gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Recent Uploads ({recentResults.length})
+              </TabsTrigger>
+              <TabsTrigger value="pending" className="gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                Pending Active Term ({pendingStudents.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="uploaded">
+              {recentResults.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+                  No results have been uploaded yet.
+                </div>
+              ) : (
+                <Table ariaLabel="Recent student result uploads">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Session</TableHead>
+                      <TableHead>Average</TableHead>
+                      <TableHead>Uploaded By</TableHead>
+                      <TableHead>Updated</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentPage.rows.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <Link
+                            href={`/admin-portal/students/${item.studentId}`}
+                            className="font-semibold text-foreground hover:text-primary transition-colors block"
+                          >
+                            {item.studentName}
+                          </Link>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            {item.studentId}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{item.studentClass}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {item.sessionYear} · {formatTerm(item.sessionTerm)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={getGradeVariant(item.percentageAvg)}>
+                            {formatScore(item.percentageAvg, "%")}
+                            {item.percentageAvg !== null &&
+                            item.percentageAvg !== undefined
+                              ? ` (${calculateGrade(item.percentageAvg)})`
+                              : ""}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <span className="font-medium text-foreground">
+                            {item.uploadedByName}
+                          </span>
+                          {item.uploadedByRole && (
+                            <span className="ml-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                              ({item.uploadedByRole})
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {new Date(item.updatedAt).toLocaleDateString(
+                            undefined,
+                            {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            }
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <Button asChild variant="ghost" size="sm">
+                              <Link
+                                href={`/admin-portal/students/${item.studentId}`}
+                                className="gap-1"
+                              >
+                                View
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm">
+                              <Link
+                                href={`/admin-portal/results/edit?studentId=${encodeURIComponent(item.studentId)}&sessionId=${encodeURIComponent(item.sessionId)}`}
+                              >
+                                Edit
+                              </Link>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              <TablePagination
+                {...recentPage}
+                shown={recentPage.rows.length}
+                label="Recent uploads pagination"
+              />
+            </TabsContent>
+
+            <TabsContent value="pending">
+              {!activeSession ? (
+                <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-warning" />
+                  <span>
+                    No active academic session selected. Activate a session in{" "}
+                    <Link
+                      href="/admin-portal/sessions"
+                      className="text-primary underline font-medium"
+                    >
+                      Sessions
+                    </Link>{" "}
+                    to track pending results.
+                  </span>
+                </div>
+              ) : pendingStudents.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-success/40 bg-success/5 py-10 text-center text-sm text-success font-medium">
+                  All enrolled students have compiled results for{" "}
+                  {activeSession.year} ({formatTerm(activeSession.term)})!
+                </div>
+              ) : (
+                <Table ariaLabel="Students pending result uploads">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Card ID</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingPage.rows.map((stu) => (
+                      <TableRow key={stu.studentId}>
+                        <TableCell className="font-semibold text-foreground">
+                          {stu.name}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {stu.studentId}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{stu.class}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/admin-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
+                            >
+                              Upload Result
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {activeSession && (
+                <TablePagination
+                  {...pendingPage}
+                  shown={pendingPage.rows.length}
+                  label="Pending students pagination"
+                />
+              )}
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

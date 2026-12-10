@@ -1,21 +1,31 @@
-// ──────────────────────────────────────────────
-// Manage Sessions Page — Server Component
-// Fetches sessions on the server via Prisma,
-// then renders the client component with data.
-// ──────────────────────────────────────────────
-
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
 import ManageSessionsClient from "./ManageSessionsClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function ManageSessionsPage() {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    redirect("/admin-portal/login");
+  }
+
   const sessions = await prisma.academicSession.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
     include: {
       _count: {
-        select: { results: true },
+        select: { results: true, resultSummaries: true },
       },
     },
   });
 
-  return <ManageSessionsClient initialSessions={sessions} />;
+  return (
+    <ManageSessionsClient
+      initialSessions={sessions.map((s) => ({
+        ...s,
+        createdAt: s.createdAt.toISOString(),
+      }))}
+    />
+  );
 }

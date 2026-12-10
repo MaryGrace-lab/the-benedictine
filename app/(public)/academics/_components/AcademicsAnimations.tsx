@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { ArrowRight, Star } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { CurriculumSection as CurriculumSectionType } from '../_types/academics';
 import CTASection from './CTASection';
 import HeroSection from './HeroSection';
@@ -19,7 +20,7 @@ export function AcademicsPageContent({
   const currentYear = new Date().getFullYear();   // ← dynamic, recalculated on every render
 
   return (
-    <main className="min-h-screen bg-[#FDFCFB] text-stone-900">
+    <div className="min-h-screen bg-card text-foreground">
       <HeroSection scrollToRef={programsRef} />
 
       <div ref={programsRef}>
@@ -33,7 +34,7 @@ export function AcademicsPageContent({
       </div>
 
       <CTASection currentYear={currentYear} />   {/* ← pass dynamic year */}
-    </main>
+    </div>
   );
 }
 
@@ -48,19 +49,19 @@ export function AnimatedHero() {
     >
       {/* Badge */}
       <div className="flex items-center gap-3 mb-8" aria-hidden="true">
-        <span className="h-0.5 w-12 bg-amber-500" />
-        <span className="text-amber-400 font-semibold tracking-[0.3em] uppercase text-xs">
+        <span className="h-0.5 w-12 bg-primary" />
+        <span className="text-brand-gold font-semibold tracking-[0.3em] uppercase text-xs">
           Tradition & Excellence
         </span>
       </div>
 
-      <h1 className="text-6xl md:text-8xl font-serif font-medium text-stone-50 mb-8 leading-[1.1]">
-        Nurturing <span className="italic text-amber-500">Minds</span>,
+      <h1 className="text-6xl md:text-8xl font-serif font-medium text-hero-foreground mb-8 leading-[1.1]">
+        Nurturing <span className="italic text-primary">Minds</span>,
         <br />
-        Building <span className="text-stone-300">Legacy</span>
+        Building <span className="text-brand-gold">Legacy</span>
       </h1>
 
-      <p className="text-xl text-stone-300 leading-relaxed max-w-xl font-light mb-10">
+      <p className="text-xl text-hero-foreground/80 leading-relaxed max-w-xl font-light mb-10">
         A comprehensive curriculum rooted in values, designed to inspire the next
         generation of global leaders.
       </p>
@@ -78,14 +79,15 @@ export function ScrollToProgramsButton({
   };
 
   return (
-    <button
+    <Button
       type="button"
+      size="lg"
       onClick={scrollToPrograms}
-      className="px-8 py-4 bg-amber-600 hover:bg-amber-700 text-white rounded-full transition-all flex items-center gap-2 shadow-xl shadow-black/20"
+      className="h-12 rounded-full px-8 shadow-xl shadow-black/20"
     >
       Explore Programs
-      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-    </button>
+      <ArrowRight aria-hidden="true" />
+    </Button>
   );
 }
 
@@ -127,7 +129,7 @@ export function AnimatedCurriculumImageCard({
       <div className="relative z-10 group">
         {/* Decorative border */}
         <div
-          className="absolute -inset-4 border border-stone-200 rounded-2xl -z-10 transition-transform duration-700 group-hover:scale-105"
+          className="absolute -inset-4 border border-border rounded-2xl -z-10 transition-transform duration-700 group-hover:scale-105"
           aria-hidden="true"
         />
 
@@ -142,25 +144,25 @@ export function AnimatedCurriculumImageCard({
             loading="lazy"
           />
           <div
-            className="absolute inset-0 bg-stone-900/10 group-hover:bg-transparent transition-colors"
+            className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors"
             aria-hidden="true"
           />
         </div>
 
         {/* Decorative badge */}
         <div
-          className="absolute -bottom-6 -right-6 bg-white p-6 shadow-xl rounded-lg hidden md:block"
+          className="absolute -bottom-6 -right-6 bg-card p-6 shadow-xl rounded-lg hidden md:block"
           aria-hidden="true"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-100 rounded-full text-amber-700">
+            <div className="p-2 bg-primary/10 rounded-full text-primary">
               <Star className="w-5 h-5 fill-current" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs text-stone-500 uppercase font-bold tracking-widest">
+              <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">
                 Accredited
               </p>
-              <p className="text-sm font-serif font-bold text-stone-800">
+              <p className="text-sm font-serif font-bold text-foreground">
                 Global Standards
               </p>
             </div>

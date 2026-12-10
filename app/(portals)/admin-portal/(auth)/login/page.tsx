@@ -1,17 +1,17 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Admin Login Page — Client Component
-// Handles admin authentication with loading state.
-// Includes show/hide password toggle.
-// ──────────────────────────────────────────────
-
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Eye, EyeOff } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import { Eye, EyeOff, Loader2, Shield, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import InstallPrompt from "@/components/ui/InstallPrompt";
+import { ThemeToggle } from "@/components/portals/ThemeToggle";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -22,20 +22,30 @@ export default function AdminLoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedPassword = password.trim();
 
+    if (!trimmedEmail || !trimmedPassword) {
+      toast.error("Please fill in all fields");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      toast.error("Please enter a valid admin email address");
+      return;
+    }
+
+    setLoading(true);
     try {
       const res = await fetch("/api/auth/admin-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: trimmedEmail, password: trimmedPassword }),
       });
-
       const data = await res.json();
-
       if (res.ok) {
-        toast.success("Welcome back!");
+        toast.success("Welcome back, Administrator!");
         router.push("/admin-portal/dashboard");
+        router.refresh();
       } else {
         toast.error(data.error || "Invalid credentials");
       }
@@ -47,86 +57,117 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <Toaster position="top-center" />
-      <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
-        {/* Logo */}
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative bg-background">
+      <div className="absolute inset-0 z-0">
         <Image
-          src="/logo.jpg"
-          alt="School Logo"
-          width={64}
-          height={64}
-          className="mx-auto mb-4 rounded-full"
+          src="/1.jpg"
+          alt="The Benedictine Academy Campus"
+          fill
+          className="object-cover"
+          priority
         />
+        <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
+      </div>
 
-        <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">
-          Admin Portal
-        </h1>
-        <p className="text-center text-slate-500 text-sm mb-6">
-          Sign in to manage students and results
-        </p>
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          {/* Email */}
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-600 mb-1">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@thebenedictineacademyportal.com"
-              className="w-full p-3 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
-              required
-              autoComplete="email"
-            />
-          </div>
+      <div className="relative z-10 flex flex-col items-center w-full max-w-md">
+        <InstallPrompt />
 
-          {/* Password with toggle */}
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-600 mb-1">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full p-3 pr-12 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
-                required
-                autoComplete="current-password"
+        <Card className="w-full shadow-2xl border-border/80">
+          <CardHeader className="text-center space-y-3 pb-2">
+            <div className="mx-auto relative h-16 w-16 rounded-2xl overflow-hidden border border-border shadow-sm bg-card">
+              <Image
+                src="/logo.jpg"
+                alt="The Benedictine Academy Logo"
+                fill
+                className="object-cover"
+                priority
+                sizes="64px"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
             </div>
-          </div>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <Shield className="h-3.5 w-3.5" />
+                Administration
+              </div>
+              <CardTitle className="text-2xl font-bold">Admin Portal</CardTitle>
+              <CardDescription>
+                Sign in to manage students, teachers, sessions, and results
+              </CardDescription>
+            </div>
+          </CardHeader>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 bg-[#270f01] text-white rounded-lg font-semibold hover:bg-[#3d1902] disabled:opacity-50 transition-all"
-          >
-            {loading ? "Signing in..." : "Sign In"}
-          </button>
-        </form>
+          <CardContent className="pt-4">
+            <form onSubmit={handleLogin} className="space-y-4" noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@thebenedictineacademyportal.com"
+                  required
+                  autoComplete="email"
+                  disabled={loading}
+                />
+              </div>
 
-        {/* Back to Home */}
-        <p className="text-center mt-4">
-          <Link href="/" className="text-sm text-[#8B5E3C]/60 hover:text-[#8B5E3C] font-medium">
-            ← Back to Home
-          </Link>
-        </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="pr-10"
+                    required
+                    autoComplete="current-password"
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <Button type="submit" disabled={loading} className="w-full h-11">
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign In"
+                )}
+              </Button>
+            </form>
+
+            <div className="mt-6 text-center">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary font-medium transition-colors"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Home
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

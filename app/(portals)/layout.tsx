@@ -1,10 +1,7 @@
-// ──────────────────────────────────────────────
 // Portals Root Layout — Server Component
-// General layout for all portals (admin, teacher, student).
-// Individual portals have their own layouts with sidebars.
-// ──────────────────────────────────────────────
-
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
@@ -20,7 +17,7 @@ export default function PortalsRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen w-full bg-[#FAF7F2]">
+    <div className="min-h-screen w-full bg-background text-foreground">
       {children}
     </div>
   );

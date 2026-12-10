@@ -1,90 +1,125 @@
 // app/api/results/view/route.ts
-// ──────────────────────────────────────────────
-// Result View API — Student, Admin, Teacher
-// Student sees ONLY their own results.
-// Admin/Teacher can view any student.
-// ──────────────────────────────────────────────
+// Result View API — Admin, Teacher, or Student (own results only)
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getStudentFromSession, getAdminFromSession, getTeacherFromSession } from "@/lib/jwt";
+import { getStudentFromSession } from "@/lib/jwt";
+import {
+  getAuthenticatedAdmin,
+  getAuthenticatedTeacher,
+  teacherCanAccessClass,
+} from "@/lib/teacher-auth";
 
 export async function GET(req: Request) {
   try {
-    // Auth: Student, Admin, or Teacher
-    const studentSession = await getStudentFromSession();
-    const adminSession = await getAdminFromSession();
-    const teacherSession = await getTeacherFromSession();
-
-    if (!studentSession && !adminSession && !teacherSession) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { searchParams } = new URL(req.url);
     const requestedStudentId = searchParams.get("studentId");
     const sessionId = searchParams.get("sessionId");
 
     if (!requestedStudentId || !sessionId) {
-      return NextResponse.json({ error: "Missing studentId or sessionId" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing studentId or sessionId" },
+        { status: 400 }
+      );
     }
 
-    // Security: Students can ONLY view their own results
-    if (studentSession && studentSession !== requestedStudentId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    // Resolve actors independently (Admin -> Teacher -> Student) so stale cookies never cause false 403s
+    const [admin, teacher, studentSession] = await Promise.all([
+      getAuthenticatedAdmin(),
+      getAuthenticatedTeacher(),
+      getStudentFromSession(),
+    ]);
+
+    if (!admin && !teacher && !studentSession) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const student = await prisma.student.findUnique({
       where: { studentId: requestedStudentId },
+      select: {
+        id: true,
+        studentId: true,
+        firstName: true,
+        lastName: true,
+        class: true,
+        studentType: true,
+        guardianName: true,
+      },
     });
 
     if (!student) {
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
-    // Fetch everything in parallel
-    const [session, results, socialBehaviour, attendance, resultSummary] = await Promise.all([
-      prisma.academicSession.findUnique({ where: { id: sessionId } }),
-      prisma.result.findMany({
-        where: { studentId: student.id, sessionId },
-        include: { subject: true },
-        orderBy: { subject: { name: "asc" } },
-      }),
-      prisma.socialBehaviour.findUnique({
-        where: { studentId_sessionId: { studentId: student.id, sessionId } },
-      }),
-      prisma.attendance.findUnique({
-        where: { studentId_sessionId: { studentId: student.id, sessionId } },
-      }),
-      prisma.resultSummary.findUnique({
-        where: { studentId_sessionId: { studentId: student.id, sessionId } },
-      }),
-    ]);
+    // Authorization check
+    const authorizedAsAdmin = Boolean(admin);
+    const authorizedAsTeacher =
+      teacher !== null && teacherCanAccessClass(teacher, student.class);
+    const authorizedAsOwnerStudent =
+      studentSession !== null && studentSession === requestedStudentId;
 
-    if (!session) {
-      return NextResponse.json({ error: "Academic session not found" }, { status: 404 });
+    if (!authorizedAsAdmin && !authorizedAsTeacher && !authorizedAsOwnerStudent) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
-    if (!resultSummary) {
+    const session = await prisma.academicSession.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      return NextResponse.json(
+        { error: "Academic session not found" },
+        { status: 404 }
+      );
+    }
+
+    const [results, socialBehaviour, attendance, resultSummary] =
+      await Promise.all([
+        prisma.result.findMany({
+          where: { studentId: student.id, sessionId },
+          include: { subject: true },
+          orderBy: { subject: { name: "asc" } },
+        }),
+        prisma.socialBehaviour.findUnique({
+          where: { studentId_sessionId: { studentId: student.id, sessionId } },
+        }),
+        prisma.attendance.findUnique({
+          where: { studentId_sessionId: { studentId: student.id, sessionId } },
+        }),
+        prisma.resultSummary.findUnique({
+          where: { studentId_sessionId: { studentId: student.id, sessionId } },
+        }),
+      ]);
+
+    if (!resultSummary && results.length === 0) {
       return NextResponse.json(
         { error: "No results compiled for this student in this session" },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({
-      student: {
-        name: `${student.firstName} ${student.lastName}`,
-        class: student.class,
-        studentId: student.studentId,
+    return NextResponse.json(
+      {
+        student: {
+          name: `${student.firstName} ${student.lastName}`,
+          class: student.class,
+          studentId: student.studentId,
+          studentType: student.studentType,
+          guardianName: student.guardianName,
+        },
+        session: { id: session.id, year: session.year, term: session.term },
+        results,
+        socialBehaviour,
+        attendance,
+        summary: resultSummary,
       },
-      session: { year: session.year, term: session.term },
-      results,
-      socialBehaviour,
-      attendance,
-      summary: resultSummary,
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Failed to fetch results:", error);
-    return NextResponse.json({ error: "Failed to fetch results" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch results" },
+      { status: 500 }
+    );
   }
 }

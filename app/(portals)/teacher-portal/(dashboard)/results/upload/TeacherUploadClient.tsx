@@ -6,10 +6,10 @@
 // Receives initial data as props from server.
 // ──────────────────────────────────────────────
 
+import { ArrowLeft } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
-import LogoutButton from "@/components/ui/LogoutButton";
 
 // ── Types ──
 type Subject = { id: string; name: string };
@@ -165,8 +165,8 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
     const level = student.class?.startsWith("SSS") ? "SSS" : "JSS";
     const stream = student.studentType || "";
     const url = stream
-      ? `/api/subjects?level=${level}&stream=${stream}`
-      : `/api/subjects?level=${level}`;
+      ? `/api/subjects?level=${level}&stream=${stream}&class=${encodeURIComponent(student.class ?? "")}`
+      : `/api/subjects?level=${level}&class=${encodeURIComponent(student.class ?? "")}`;
 
     fetch(url)
       .then((res) => res.json())
@@ -301,8 +301,8 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
   // ── Loading ──
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2]">
-        <p className="text-[#8B5E3C] animate-pulse">Loading form data...</p>
+      <div className="min-h-screen flex items-center justify-center bg-muted">
+        <p className="text-primary animate-pulse">Loading form data...</p>
       </div>
     );
   }
@@ -310,23 +310,23 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
   // ── Success Screen ──
   if (showSuccess && lastUpload) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-muted flex items-center justify-center p-4">
         <Toaster position="top-center" />
-        <div className="max-w-lg w-full bg-white rounded-2xl shadow-lg p-8 text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="max-w-lg w-full bg-card rounded-2xl shadow-lg p-8 text-center">
+          <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-[#3D1902] mb-2">Result Uploaded Successfully!</h1>
-          <div className="bg-[#FAF7F2] rounded-xl p-4 mb-6 text-sm space-y-2">
+          <h1 className="text-2xl font-bold text-foreground mb-2">Result Uploaded Successfully!</h1>
+          <div className="bg-muted rounded-xl p-4 mb-6 text-sm space-y-2">
             <div className="flex justify-between">
-              <span className="text-[#8B5E3C]">Student:</span>
-              <span className="font-semibold text-[#3D1902]">{lastUpload.studentName}</span>
+              <span className="text-primary">Student:</span>
+              <span className="font-semibold text-foreground">{lastUpload.studentName}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#8B5E3C]">Average:</span>
-              <span className="font-semibold text-[#3D1902]">{lastUpload.average}%</span>
+              <span className="text-primary">Average:</span>
+              <span className="font-semibold text-foreground">{lastUpload.average}%</span>
             </div>
           </div>
           <div className="space-y-3">
@@ -336,15 +336,16 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
                 setLastUpload(null);
                 resetForm();
               }}
-              className="w-full py-3 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] transition-all"
+              className="w-full py-3 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 transition-all"
             >
-              📝 Add Another Student
+              Add Another Student
             </button>
             <button
               onClick={() => router.push("/teacher-portal/dashboard")}
-              className="w-full py-3 bg-[#FAF7F2] text-[#3D1902] rounded-xl font-semibold hover:bg-[#8B5E3C]/10 transition-all"
+              className="inline-flex w-full items-center justify-center gap-1.5 py-3 bg-muted text-foreground rounded-xl font-semibold hover:bg-primary/10 transition-all"
             >
-              ← Back to Dashboard
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to Dashboard
             </button>
           </div>
         </div>
@@ -354,21 +355,20 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
 
   // ── Upload Form ──
   return (
-    <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-6">
+    <div className="min-h-screen bg-muted p-4 md:p-6">
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-[#3D1902]">📝 Upload Student Results</h1>
-          <LogoutButton type="teacher" />
+          <h1 className="text-2xl font-bold text-foreground">Upload Student Results</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Student & Session */}
-          <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm">
-            <h2 className="text-md font-semibold text-[#3D1902] mb-4">Student & Academic Term</h2>
+          <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm">
+            <h2 className="text-md font-semibold text-foreground mb-4">Student & Academic Term</h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="student-select" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+                <label htmlFor="student-select" className="block text-xs font-medium text-primary mb-1">
                   Student *
                 </label>
                 <select
@@ -385,7 +385,7 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
                 </select>
               </div>
               <div>
-                <label htmlFor="session-select" className="block text-xs font-medium text-[#8B5E3C] mb-1">
+                <label htmlFor="session-select" className="block text-xs font-medium text-primary mb-1">
                   Session *
                 </label>
                 <select
@@ -403,14 +403,14 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
           </div>
 
           {/* Subject Scores Table */}
-          <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl border border-primary/10 shadow-sm overflow-hidden">
             <div className="p-6 border-b">
-              <h2 className="text-md font-semibold text-[#3D1902]">Subject Scores</h2>
+              <h2 className="text-md font-semibold text-foreground">Subject Scores</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-[#FAF7F2] text-xs font-semibold text-[#8B5E3C] border-b">
+                  <tr className="bg-muted text-xs font-semibold text-primary border-b">
                     <th className="p-3 text-left">Subject</th>
                     <th className="p-3 text-center">1st Test (20)</th>
                     <th className="p-3 text-center">2nd Test (20)</th>
@@ -426,8 +426,8 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
                         ? score.firstTest + score.secondTest + score.exam
                         : "—";
                     return (
-                      <tr key={subject.id} className="hover:bg-[#FAF7F2]/50">
-                        <td className="p-3 font-medium text-[#3D1902]">{subject.name}</td>
+                      <tr key={subject.id} className="hover:bg-muted/50">
+                        <td className="p-3 font-medium text-foreground">{subject.name}</td>
                         <td className="p-3 text-center">
                           <input type="number" min="0" max="20" aria-label={`${subject.name} First Test`} value={score?.firstTest ?? ""} onChange={(e) => updateScore(subject.id, "firstTest", e.target.value)} className="w-16 p-1.5 border rounded text-center" />
                         </td>
@@ -447,12 +447,12 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
           </div>
 
           {/* Social Behaviour */}
-          <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm">
-            <h2 className="text-md font-semibold text-[#3D1902] mb-4">Social Behaviour</h2>
+          <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm">
+            <h2 className="text-md font-semibold text-foreground mb-4">Social Behaviour</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {BEHAVIOUR_TRAITS.map((trait) => (
                 <div key={trait.key}>
-                  <label htmlFor={`behaviour-${trait.key}`} className="block text-xs font-medium text-[#8B5E3C] mb-1">{trait.label}</label>
+                  <label htmlFor={`behaviour-${trait.key}`} className="block text-xs font-medium text-primary mb-1">{trait.label}</label>
                   <select id={`behaviour-${trait.key}`} aria-label={`Rating for ${trait.label}`} value={behaviour[trait.key] || ""} onChange={(e) => setBehaviour((prev) => ({ ...prev, [trait.key]: e.target.value }))} className="w-full p-2 border rounded-lg text-xs">
                     {RATING_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
                   </select>
@@ -462,8 +462,8 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
           </div>
 
           {/* Attendance */}
-          <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm">
-            <h2 className="text-md font-semibold text-[#3D1902] mb-4">Attendance</h2>
+          <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm">
+            <h2 className="text-md font-semibold text-foreground mb-4">Attendance</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 { key: "schoolOpened", label: "School Days This Term" },
@@ -476,35 +476,35 @@ export default function TeacherUploadClient({ initialStudents, initialSessions }
                 { key: "organizedActivitiesPresent", label: "Club Activities Attended" },
               ].map((item) => (
                 <div key={item.key}>
-                  <label htmlFor={`attendance-${item.key}`} className="block text-xs font-medium text-[#8B5E3C] mb-1">{item.label}</label>
+                  <label htmlFor={`attendance-${item.key}`} className="block text-xs font-medium text-primary mb-1">{item.label}</label>
                   <input id={`attendance-${item.key}`} type="number" min="0" aria-label={item.label} value={attendance[item.key as keyof AttendanceData] ?? ""} onChange={(e) => updateAttendance(item.key, e.target.value)} className="w-full p-2 border rounded-lg text-xs" />
                 </div>
               ))}
               <div>
-                <label htmlFor="attendance-remark" className="block text-xs font-medium text-[#8B5E3C] mb-1">Remark</label>
+                <label htmlFor="attendance-remark" className="block text-xs font-medium text-primary mb-1">Remark</label>
                 <input id="attendance-remark" type="text" aria-label="Attendance Remark" value={attendance.remark} onChange={(e) => setAttendance((prev) => ({ ...prev, remark: e.target.value }))} className="w-full p-2 border rounded-lg text-xs" placeholder="e.g. Good attendance" />
               </div>
             </div>
           </div>
 
           {/* Summary */}
-          <div className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm">
-            <h2 className="text-md font-semibold text-[#3D1902] mb-4">Summary & Comments</h2>
+          <div className="bg-card p-6 rounded-2xl border border-primary/10 shadow-sm">
+            <h2 className="text-md font-semibold text-foreground mb-4">Summary & Comments</h2>
             <div className="grid md:grid-cols-2 gap-4">
-              <div><label htmlFor="no-in-class" className="block text-xs font-medium text-[#8B5E3C] mb-1">Number in Class</label><input id="no-in-class" type="number" min="0" value={noInClass ?? ""} onChange={(e) => setNoInClass(e.target.value === "" ? null : Number(e.target.value))} className="w-full p-2.5 border rounded-lg text-sm" /></div>
-              <div><label htmlFor="evaluation-select" className="block text-xs font-medium text-[#8B5E3C] mb-1">Evaluation</label><select id="evaluation-select" value={evaluation} onChange={(e) => setEvaluation(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm">{EVALUATION_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}</select></div>
-              <div className="md:col-span-2"><label htmlFor="class-teacher-comment" className="block text-xs font-medium text-[#8B5E3C] mb-1">Class Teacher's Comment</label><textarea id="class-teacher-comment" value={classTeacherComment} onChange={(e) => setClassTeacherComment(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" rows={2} /></div>
-              <div><label htmlFor="next-term-fees" className="block text-xs font-medium text-[#8B5E3C] mb-1">Next Term Fees</label><input id="next-term-fees" type="text" value={nextTermFees} onChange={(e) => setNextTermFees(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
-              <div><label htmlFor="outstanding-fees" className="block text-xs font-medium text-[#8B5E3C] mb-1">Outstanding Fees</label><input id="outstanding-fees" type="text" value={outstandingFees} onChange={(e) => setOutstandingFees(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
-              <div><label htmlFor="next-term-begins" className="block text-xs font-medium text-[#8B5E3C] mb-1">Next Term Begins</label><input id="next-term-begins" type="text" value={nextTermBegins} onChange={(e) => setNextTermBegins(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
-              <div><label htmlFor="books" className="block text-xs font-medium text-[#8B5E3C] mb-1">Books</label><input id="books" type="text" value={books} onChange={(e) => setBooks(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
-              <div className="md:col-span-2"><label htmlFor="head-teacher-comment" className="block text-xs font-medium text-[#8B5E3C] mb-1">Head Teacher's Comment</label><textarea id="head-teacher-comment" value={headTeacherComment} onChange={(e) => setHeadTeacherComment(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" rows={2} /></div>
-              <div><label htmlFor="parent-name" className="block text-xs font-medium text-[#8B5E3C] mb-1">Parent/Guardian Name</label><input id="parent-name" type="text" value={parentName} onChange={(e) => setParentName(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div><label htmlFor="no-in-class" className="block text-xs font-medium text-primary mb-1">Number in Class</label><input id="no-in-class" type="number" min="0" value={noInClass ?? ""} onChange={(e) => setNoInClass(e.target.value === "" ? null : Number(e.target.value))} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div><label htmlFor="evaluation-select" className="block text-xs font-medium text-primary mb-1">Evaluation</label><select id="evaluation-select" value={evaluation} onChange={(e) => setEvaluation(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm">{EVALUATION_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}</select></div>
+              <div className="md:col-span-2"><label htmlFor="class-teacher-comment" className="block text-xs font-medium text-primary mb-1">Class Teacher's Comment</label><textarea id="class-teacher-comment" value={classTeacherComment} onChange={(e) => setClassTeacherComment(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" rows={2} /></div>
+              <div><label htmlFor="next-term-fees" className="block text-xs font-medium text-primary mb-1">Next Term Fees</label><input id="next-term-fees" type="text" value={nextTermFees} onChange={(e) => setNextTermFees(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div><label htmlFor="outstanding-fees" className="block text-xs font-medium text-primary mb-1">Outstanding Fees</label><input id="outstanding-fees" type="text" value={outstandingFees} onChange={(e) => setOutstandingFees(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div><label htmlFor="next-term-begins" className="block text-xs font-medium text-primary mb-1">Next Term Begins</label><input id="next-term-begins" type="text" value={nextTermBegins} onChange={(e) => setNextTermBegins(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div><label htmlFor="books" className="block text-xs font-medium text-primary mb-1">Books</label><input id="books" type="text" value={books} onChange={(e) => setBooks(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
+              <div className="md:col-span-2"><label htmlFor="head-teacher-comment" className="block text-xs font-medium text-primary mb-1">Head Teacher's Comment</label><textarea id="head-teacher-comment" value={headTeacherComment} onChange={(e) => setHeadTeacherComment(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" rows={2} /></div>
+              <div><label htmlFor="parent-name" className="block text-xs font-medium text-primary mb-1">Parent/Guardian Name</label><input id="parent-name" type="text" value={parentName} onChange={(e) => setParentName(e.target.value)} className="w-full p-2.5 border rounded-lg text-sm" /></div>
             </div>
           </div>
 
           {/* Submit */}
-          <button type="submit" disabled={submitting} className="w-full py-3.5 bg-[#8B5E3C] text-white rounded-xl font-semibold hover:bg-[#6B3F2C] active:scale-[0.99] disabled:opacity-40 transition-all">
+          <button type="submit" disabled={submitting} className="w-full py-3.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 active:scale-[0.99] disabled:opacity-40 transition-all">
             {submitting ? "Uploading Results..." : "Commit Full Student Record"}
           </button>
         </form>

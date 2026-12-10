@@ -1,31 +1,44 @@
-// ──────────────────────────────────────────────
-// Edit Results Page — Server Component
-// Fetches students and sessions on the server,
-// then renders the client form with the data.
-// ──────────────────────────────────────────────
-
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import EditResultsForm from "./EditResultsForm";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { SingleResultEditor } from "@/components/portals/SingleResultEditor";
 
-export default async function EditResultsPage() {
-  // Fetch data directly from database on the server
+export const dynamic = "force-dynamic";
+
+export default async function AdminEditResultsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ studentId?: string; sessionId?: string }>;
+}) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) redirect("/admin-portal/login");
+
+  const params = await searchParams;
   const [students, sessions] = await Promise.all([
     prisma.student.findMany({
-      orderBy: [{ class: "asc" }, { lastName: "asc" }],
+      orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
       select: {
-        id: true,
         studentId: true,
         firstName: true,
         lastName: true,
         class: true,
-        studentType: true as const,
+        studentType: true,
       },
     }),
     prisma.academicSession.findMany({
-      orderBy: { createdAt: "desc" },
-      select: { id: true, year: true, term: true },
+      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+      select: { id: true, year: true, term: true, isActive: true },
     }),
   ]);
 
-  return <EditResultsForm initialStudents={students} initialSessions={sessions} />;
+  return (
+    <SingleResultEditor
+      role="ADMIN"
+      mode="edit"
+      students={students}
+      sessions={sessions}
+      initialStudentId={params.studentId}
+      initialSessionId={params.sessionId}
+    />
+  );
 }

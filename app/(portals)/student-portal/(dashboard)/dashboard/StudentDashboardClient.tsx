@@ -1,112 +1,351 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Student Dashboard Client — Client Component
-// Shows profile card, stats, and quick actions.
-// ──────────────────────────────────────────────
-
 import React from "react";
 import Link from "next/link";
-import { FileText, Lock, User, TrendingUp, Calendar } from "lucide-react";
+import {
+  FileCheck2,
+  Award,
+  TrendingUp,
+  Bell,
+  UserCircle,
+  Settings,
+  ArrowRight,
+  CalendarDays,
+  BookOpen,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { formatStream, formatTerm, formatScore } from "@/lib/constants";
+import { calculateGrade, GradeLabel } from "@/lib/grading";
 
-type Student = {
-  firstName: string;
-  lastName: string;
-  class: string;
-  studentId: string;
-  studentType: string | null;
-};
-
-type Props = {
-  student: Student;
-  latestResult: { percentageAvg: number | null; remark: string | null; totalScore: number | null; totalCumulative: number | null } | null;
+interface Props {
+  student: {
+    firstName: string;
+    lastName: string;
+    class: string;
+    studentId: string;
+    studentType: string | null;
+  };
+  activeSession: { id: string; year: string; term: string } | null;
+  featuredResult: {
+    sessionId: string;
+    sessionLabel: string;
+    isActiveTerm: boolean;
+    percentageAvg: number | null;
+    remark: string | null;
+    totalScore: number | null;
+    totalCumulative: number | null;
+  } | null;
   totalSessions: number;
-  hasActiveResult: boolean;
-};
+  bestAverage: number | null;
+  notifications: {
+    id: string;
+    sessionId: string;
+    type: "new" | "updated";
+    sessionLabel: string;
+    average: number | null;
+    timestamp: string;
+  }[];
+}
 
-export default function StudentDashboardClient({ student, latestResult, totalSessions, hasActiveResult }: Props) {
+export default function StudentDashboardClient({
+  student,
+  activeSession,
+  featuredResult,
+  totalSessions,
+  bestAverage,
+  notifications,
+}: Props) {
+  const featuredGrade =
+    featuredResult?.percentageAvg !== null &&
+    featuredResult?.percentageAvg !== undefined
+      ? calculateGrade(featuredResult.percentageAvg)
+      : null;
+
   return (
-    <div className="min-h-screen bg-[#FAF7F2] p-4 md:p-6">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold text-[#3D1902] mb-2">Welcome, {student.firstName}! 👋</h1>
-        <p className="text-sm text-[#8B5E3C]/60 mb-6">
-          Here's your academic overview
-        </p>
-
-        {/* Profile Card */}
-        <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-100 to-blue-50 flex items-center justify-center text-2xl font-black text-blue-700">
-              {student.firstName[0]}{student.lastName[0]}
+    <div className="space-y-6">
+      {/* Mobile-First Welcome Card */}
+      <Card className="bg-gradient-to-br from-primary/10 via-card to-brand-gold/10 border-primary/20">
+        <CardContent className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground text-base sm:text-lg font-bold shadow-sm">
+              {student.firstName[0]}
+              {student.lastName[0]}
             </div>
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
+                Hello, {student.firstName}!
+              </h1>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <Badge variant="secondary">{student.class}</Badge>
+                {student.studentType && (
+                  <Badge variant="outline">
+                    {formatStream(student.studentType)}
+                  </Badge>
+                )}
+                <span className="font-mono text-muted-foreground">
+                  {student.studentId}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <Button asChild size="lg" className="w-full sm:w-auto gap-2 shrink-0">
+            <Link href="/student-portal/results">
+              <FileCheck2 className="h-4 w-4" />
+              Check My Results
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Responsive KPI Strip (stacks cleanly on 375px phones) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-[#3D1902]">
-                {student.firstName} {student.lastName}
-              </h2>
-              <div className="flex flex-wrap gap-3 mt-1 text-sm text-[#8B5E3C]/70">
-                <span className="flex items-center gap-1"><User size={14} /> {student.class}</span>
-                <span className="flex items-center gap-1"><FileText size={14} /> {student.studentId}</span>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Latest Average
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                {formatScore(featuredResult?.percentageAvg, "%")}
+              </p>
+              {featuredGrade && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Grade {featuredGrade} · {GradeLabel[featuredGrade]}
+                </p>
+              )}
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Best Average
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
+                {formatScore(bestAverage, "%")}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Across {totalSessions} term{totalSessions === 1 ? "" : "s"}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-primary">
+              <Award className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="py-5">
+          <CardContent className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Current Session
+              </p>
+              <p className="text-lg sm:text-xl font-bold text-foreground mt-1 truncate">
+                {activeSession ? activeSession.year : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {activeSession ? formatTerm(activeSession.term) : "Not active"}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Latest Result Highlight Card */}
+      {featuredResult ? (
+        <Card>
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base sm:text-lg flex items-center gap-2 flex-wrap">
+                <span>Latest Compiled Performance</span>
+                <Badge variant={featuredResult.isActiveTerm ? "success" : "secondary"}>
+                  {featuredResult.sessionLabel}
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                Summary of your most recent official terminal report sheet.
+              </CardDescription>
+            </div>
+            <Button asChild size="sm" variant="outline" className="w-full sm:w-auto gap-1.5">
+              <Link href={`/student-portal/results?session=${encodeURIComponent(featuredResult.sessionId)}`}>
+                Open Full Report Card
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                <p className="text-xs text-muted-foreground font-medium">
+                  Total Score
+                </p>
+                <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
+                  {formatScore(featuredResult.totalScore)} /{" "}
+                  {formatScore(featuredResult.totalCumulative)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                <p className="text-xs text-muted-foreground font-medium">
+                  Percentage Average
+                </p>
+                <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
+                  {formatScore(featuredResult.percentageAvg, "%")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                <p className="text-xs text-muted-foreground font-medium">
+                  Grade Standing
+                </p>
+                <p className="text-lg font-bold text-foreground mt-0.5">
+                  {featuredGrade
+                    ? `${featuredGrade} — ${GradeLabel[featuredGrade]}`
+                    : "—"}
+                </p>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-white rounded-2xl p-5 border border-[#8B5E3C]/10 text-center">
-            <Calendar size={24} className="mx-auto mb-2 text-blue-600" />
-            <p className="text-2xl font-black text-[#3D1902]">{totalSessions}</p>
-            <p className="text-xs text-[#8B5E3C]/50">Terms Completed</p>
-          </div>
-          <div className="bg-white rounded-2xl p-5 border border-[#8B5E3C]/10 text-center">
-            <TrendingUp size={24} className="mx-auto mb-2 text-emerald-600" />
-            <p className="text-2xl font-black text-[#3D1902]">
-              {hasActiveResult ? `${latestResult?.percentageAvg}%` : "—"}
+            {featuredResult.remark && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-1">
+                  Performance Remark
+                </p>
+                <p className="text-foreground font-medium leading-relaxed">
+                  {featuredResult.remark}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-dashed">
+          <CardContent className="py-10 text-center space-y-2">
+            <BookOpen className="h-8 w-8 mx-auto text-muted-foreground/60" />
+            <p className="text-sm font-semibold text-foreground">
+              No Results Published Yet
             </p>
-            <p className="text-xs text-[#8B5E3C]/50">Latest Average</p>
-          </div>
-        </div>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+              Once your teachers upload and compile your term scores, they will
+              appear here automatically.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
-        {/* Quick Actions */}
-        <div className="grid sm:grid-cols-2 gap-4 mb-6">
-          <Link
-            href="/student-portal/results"
-            className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <FileText size={28} className="text-blue-600 mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-bold text-[#3D1902]">View Results</h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">Check your academic performance</p>
-          </Link>
-          <Link
-            href="/student-portal/settings"
-            className="bg-white p-6 rounded-2xl border border-[#8B5E3C]/10 shadow-sm hover:shadow-md transition-all group"
-          >
-            <Lock size={28} className="text-amber-600 mb-3 group-hover:scale-110 transition-transform" />
-            <h3 className="font-bold text-[#3D1902]">Change Password</h3>
-            <p className="text-sm text-[#8B5E3C]/50 mt-1">Update your login credentials</p>
-          </Link>
-        </div>
+      {/* Quick Actions & Result Updates */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Bell className="h-4 w-4 text-primary" />
+              Recent Result Updates
+            </CardTitle>
+            <CardDescription>
+              Tap any term below to view, print, or download your report card.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {notifications.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4">
+                No term updates yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-border">
+                {notifications.map((n) => (
+                  <Link
+                    key={n.id}
+                    href={`/student-portal/results?session=${encodeURIComponent(n.sessionId)}`}
+                    className="py-3 flex items-center justify-between gap-3 hover:bg-accent/40 -mx-2 px-2 rounded-lg transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {n.sessionLabel}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {n.type === "updated"
+                          ? "Result updated"
+                          : "New result published"}{" "}
+                        ·{" "}
+                        {new Date(n.timestamp).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="shrink-0">
+                      {formatScore(n.average, "%")}
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-        {/* Latest Result Summary */}
-        {hasActiveResult && latestResult && (
-          <div className="bg-white rounded-2xl border border-[#8B5E3C]/10 shadow-sm p-6">
-            <h2 className="font-bold text-[#3D1902] mb-3">Latest Result Summary</h2>
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div className="bg-[#FAF7F2] rounded-xl p-3">
-                <p className="text-lg font-black text-[#8B5E3C]">{latestResult.totalScore}/{latestResult.totalCumulative}</p>
-                <p className="text-xs text-[#8B5E3C]/50">Total Score</p>
-              </div>
-              <div className="bg-[#FAF7F2] rounded-xl p-3">
-                <p className="text-lg font-black text-[#8B5E3C]">{latestResult.percentageAvg}%</p>
-                <p className="text-xs text-[#8B5E3C]/50">Average</p>
-              </div>
-              <div className="bg-[#FAF7F2] rounded-xl p-3">
-                <p className="text-lg font-black text-[#8B5E3C]">{latestResult.remark || "—"}</p>
-                <p className="text-xs text-[#8B5E3C]/50">Remark</p>
-              </div>
-            </div>
-          </div>
-        )}
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle className="text-base">Quick Navigation</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-2.5">
+            <Button
+              asChild
+              variant="outline"
+              className="justify-between h-12 px-4"
+            >
+              <Link href="/student-portal/results">
+                <span className="flex items-center gap-2.5">
+                  <FileCheck2 className="h-4 w-4 text-primary" />
+                  View &amp; Print Report Cards
+                </span>
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="justify-between h-12 px-4"
+            >
+              <Link href="/student-portal/profile">
+                <span className="flex items-center gap-2.5">
+                  <UserCircle className="h-4 w-4 text-primary" />
+                  My Academic Profile
+                </span>
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="justify-between h-12 px-4"
+            >
+              <Link href="/student-portal/settings">
+                <span className="flex items-center gap-2.5">
+                  <Settings className="h-4 w-4 text-primary" />
+                  Password &amp; Appearance
+                </span>
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

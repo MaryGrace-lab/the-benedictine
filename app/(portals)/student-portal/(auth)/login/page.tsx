@@ -1,47 +1,49 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Student Login Page — Client Component
-// Login form with forgot password flow.
-// ──────────────────────────────────────────────
-
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Loader2, BookOpen, ArrowLeft, Phone } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import toast, { Toaster } from "react-hot-toast";
-
-type ResetResult = {
-  success: boolean;
-  studentName: string;
-  password: string;
-  studentId: string;
-} | null;
+import { toast } from "sonner";
+import InstallPrompt from "@/components/ui/InstallPrompt";
+import { ThemeToggle } from "@/components/portals/ThemeToggle";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 
 export default function StudentLoginPage() {
   const router = useRouter();
+  const [schoolId, setSchoolId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Forgot Password states
-  const [showForgot, setShowForgot] = useState(false);
-  const [forgotStudentId, setForgotStudentId] = useState("");
-  const [forgotLastName, setForgotLastName] = useState("");
-  const [forgotLoading, setForgotLoading] = useState(false);
-  const [resetResult, setResetResult] = useState<ResetResult>(null);
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const trimmedSchoolId = schoolId.trim();
+    const trimmedStudentId = studentId.trim();
+    const trimmedPassword = password.trim();
+
+    if (!trimmedSchoolId || !trimmedStudentId || !trimmedPassword) {
+      toast.error("Please fill in all fields");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch("/api/auth/student-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, password }),
+        body: JSON.stringify({
+          schoolId: trimmedSchoolId,
+          studentId: trimmedStudentId,
+          password: trimmedPassword,
+        }),
       });
 
       const data = await res.json();
@@ -49,6 +51,7 @@ export default function StudentLoginPage() {
       if (res.ok) {
         toast.success("Login successful!");
         router.push("/student-portal/dashboard");
+        router.refresh();
       } else {
         toast.error(data.error || "Invalid credentials");
       }
@@ -59,216 +62,144 @@ export default function StudentLoginPage() {
     }
   };
 
-  const handleForgotPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setForgotLoading(true);
-    setResetResult(null);
-
-    try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: forgotStudentId, lastName: forgotLastName }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        setResetResult(data);
-        toast.success("Password reset successful!");
-      } else {
-        toast.error(data.error || "Failed to reset password");
-      }
-    } catch {
-      toast.error("Network error");
-    } finally {
-      setForgotLoading(false);
-    }
-  };
-
-  const handleBackToLogin = () => {
-    const recoveredId = resetResult?.studentId || forgotStudentId;
-    setShowForgot(false);
-    setResetResult(null);
-    setForgotStudentId("");
-    setForgotLastName("");
-    setStudentId(recoveredId);
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <Toaster position="top-center" />
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative bg-background">
+      <div className="absolute inset-0 z-0">
+        <Image
+          src="/1.jpg"
+          alt="The Benedictine Academy Campus"
+          fill
+          className="object-cover"
+          priority
+        />
+        <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
+      </div>
 
-      <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
-        {!showForgot ? (
-          <>
-            {/* Logo */}
-            <Image
-              src="/logo.jpg"
-              alt="School Logo"
-              width={64}
-              height={64}
-              className="mx-auto mb-4 rounded-full"
-            />
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
 
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">
-              Student Portal
-            </h1>
-            <p className="text-center text-slate-500 text-sm mb-6">
-              Enter your Card ID and password to view results
-            </p>
+      <div className="relative z-10 flex flex-col items-center w-full max-w-md">
+        <InstallPrompt />
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              {/* Card ID */}
-              <div>
-                <label htmlFor="card-id" className="block text-sm font-medium text-slate-600 mb-1">
-                  Card ID
-                </label>
-                <input
+        <Card className="w-full shadow-2xl border-border/80">
+          <CardHeader className="text-center space-y-3 pb-2">
+            <div className="mx-auto relative h-16 w-16 rounded-2xl overflow-hidden border border-border shadow-sm bg-card">
+              <Image
+                src="/logo.jpg"
+                alt="The Benedictine Academy Logo"
+                fill
+                className="object-cover"
+                priority
+                sizes="64px"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <BookOpen className="h-3.5 w-3.5" />
+                Result Checker
+              </div>
+              <CardTitle className="text-2xl font-bold">Student Portal</CardTitle>
+              <CardDescription>
+                Enter your School ID, Card ID, and password to continue
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <CardContent className="pt-4">
+            <form onSubmit={handleLogin} className="space-y-4" noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="school-id">School ID</Label>
+                <Input
+                  id="school-id"
+                  type="text"
+                  value={schoolId}
+                  onChange={(e) => setSchoolId(e.target.value)}
+                  placeholder="e.g. TBA/2026/0123"
+                  required
+                  autoComplete="off"
+                  disabled={loading}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="card-id">Card ID</Label>
+                <Input
                   id="card-id"
                   type="text"
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
-                  placeholder="e.g. BA-2025-0001"
-                  className="w-full p-3 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
+                  placeholder="e.g. TBA/STU/2026/001"
                   required
                   autoComplete="username"
+                  disabled={loading}
                 />
               </div>
 
-              {/* Password */}
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-slate-600 mb-1">
-                  Password
-                </label>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
                 <div className="relative">
-                  <input
+                  <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full p-3 pr-12 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
+                    className="pr-10"
                     required
                     autoComplete="current-password"
+                    disabled={loading}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 bg-[#270f01] text-white rounded-lg font-semibold hover:bg-[#3d1902] disabled:opacity-50 transition-all"
-              >
-                {loading ? "Signing in..." : "Sign In"}
-              </button>
+              <Button type="submit" disabled={loading} className="w-full h-11">
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign In"
+                )}
+              </Button>
             </form>
 
-            {/* Forgot Password Link */}
-            <p className="text-center mt-4">
-              <button
-                onClick={() => setShowForgot(true)}
-                className="text-sm text-[#8B5E3C] hover:underline font-medium"
-              >
-                Forgot Password?
-              </button>
-            </p>
-
-            {/* Back to Home */}
-            <p className="text-center mt-2">
-              <Link href="/" className="text-xs text-slate-400 hover:text-slate-600">
-                ← Back to Home
-              </Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">
-              Forgot Password
-            </h1>
-            <p className="text-center text-slate-500 text-sm mb-6">
-              Enter your Card ID and Last Name to reset your password
-            </p>
-
-            {resetResult ? (
-              <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
-                <p className="text-green-700 font-semibold mb-2">✅ Password Reset!</p>
-                <p className="text-sm text-slate-600 mb-1">
-                  Student: <strong>{resetResult.studentName}</strong>
-                </p>
-                <p className="text-sm text-slate-600 mb-3">New Password:</p>
-                <code className="bg-white px-4 py-2 rounded-lg text-lg font-bold text-[#3D1902] font-mono">
-                  {resetResult.password}
-                </code>
-                <p className="text-xs text-slate-400 mt-3">
-                  Your password has been reset to the original. Use this to login.
-                </p>
-                <button
-                  onClick={handleBackToLogin}
-                  className="mt-4 px-6 py-2 bg-[#8B5E3C] text-white rounded-lg text-sm font-semibold hover:bg-[#6B3F2C] transition-all"
+            <div className="mt-6 space-y-2 text-center text-xs text-muted-foreground">
+              <p className="flex items-center justify-center gap-1 flex-wrap">
+                <span>Forgot your password? Contact the school office:</span>
+                <a
+                  href="tel:+2347059443788"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
-                  Go to Login
-                </button>
+                  <Phone className="h-3 w-3" />
+                  +234 705 944 3788
+                </a>
+              </p>
+              <div>
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary font-medium transition-colors"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Home
+                </Link>
               </div>
-            ) : (
-              <form onSubmit={handleForgotPassword} className="space-y-4">
-                <div>
-                  <label htmlFor="forgot-studentId" className="block text-sm font-medium text-slate-600 mb-1">
-                    Card ID
-                  </label>
-                  <input
-                    id="forgot-studentId"
-                    type="text"
-                    value={forgotStudentId}
-                    onChange={(e) => setForgotStudentId(e.target.value)}
-                    placeholder="e.g. BA-2025-0001"
-                    className="w-full p-3 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="forgot-lastName" className="block text-sm font-medium text-slate-600 mb-1">
-                    Last Name
-                  </label>
-                  <input
-                    id="forgot-lastName"
-                    type="text"
-                    value={forgotLastName}
-                    onChange={(e) => setForgotLastName(e.target.value)}
-                    placeholder="Enter your last name"
-                    className="w-full p-3 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="w-full py-3 bg-[#8B5E3C] text-white rounded-lg font-semibold hover:bg-[#6B3F2C] disabled:opacity-50 transition-all"
-                >
-                  {forgotLoading ? "Resetting..." : "Reset Password"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowForgot(false)}
-                  className="w-full py-2 text-slate-500 hover:text-slate-700 text-sm font-medium"
-                >
-                  ← Back to Login
-                </button>
-              </form>
-            )}
-          </>
-        )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

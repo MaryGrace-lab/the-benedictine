@@ -2,18 +2,26 @@
 
 // ──────────────────────────────────────────────
 // Public Header — Client Component
-// Navigation bar with portal login dropdown.
+// Brand, primary navigation, portal login menu,
+// theme toggle and the "Check Result" CTA.
 // ──────────────────────────────────────────────
-
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   ChevronDown, GraduationCap, User, ShieldCheck,
   Home, Info, BookOpen, UserPlus, Phone, HelpCircle,
   Newspaper, ImageIcon, X, Menu,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeToggle } from "@/components/portals/ThemeToggle";
 
 interface HeaderProps {
   isMobileMenuOpen: boolean;
@@ -32,109 +40,102 @@ const navLinks = [
 ];
 
 const portalOptions = [
-  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-red-600" },
-  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-emerald-600" },
-  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap, color: "text-blue-600" },
+  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck },
+  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User },
+  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap },
 ];
 
 export default function Header({ isMobileMenuOpen, setIsMobileMenuOpen }: HeaderProps) {
-  const [isLoginDropdownOpen, setIsLoginDropdownOpen] = useState(false);
   const pathname = usePathname();
 
   return (
-    <header className="fixed top-0 inset-x-0 h-16 md:h-20 bg-white/95 backdrop-blur-md border-b border-stone-100 z-50 flex items-center">
-      <div className="container mx-auto px-4 md:px-8 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
-          <div className="w-9 h-9 md:w-12 md:h-12 relative">
+    <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center border-b border-border bg-background/90 backdrop-blur-md md:h-20">
+      <div className="content-container flex max-w-[96rem] items-center justify-between gap-3">
+        {/* Brand */}
+        <Link
+          href="/"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:gap-3"
+        >
+          <div className="relative size-9 shrink-0 md:size-12">
             <Image
               src="/logo.jpg"
               alt="The Benedictine Academy Logo"
               fill
               sizes="(max-width: 768px) 36px, 48px"
-              className="rounded-lg object-cover border border-stone-100"
+              className="rounded-lg border border-border object-cover"
               priority
             />
           </div>
-          <div className="flex flex-col">
-            <h1 className="font-bold text-[13px] sm:text-base md:text-xl text-stone-900 leading-tight">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[13px] font-bold leading-tight text-foreground sm:text-base md:text-xl xl:text-lg 2xl:text-xl">
               The Benedictine Academy
-            </h1>
-            <span className="text-[9px] md:text-xs text-stone-500 font-bold tracking-widest uppercase hidden xs:block">
-              Excellence & Character
+            </span>
+            <span className="hidden text-[9px] font-bold uppercase tracking-widest text-muted-foreground sm:block md:text-xs">
+              Excellence &amp; Character
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden xl:flex items-center gap-1">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`px-3 py-2 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all ${
-                pathname === link.href
-                  ? "text-orange-600"
-                  : "text-stone-600 hover:text-orange-600 hover:bg-stone-50"
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
+        <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
+          {navLinks.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-3 py-2 text-[11px] font-bold uppercase tracking-wider outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  active
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-primary"
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
 
-          {/* Portal Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setIsLoginDropdownOpen(true)}
-            onMouseLeave={() => setIsLoginDropdownOpen(false)}
-          >
-            <button
-              className={`flex items-center gap-1 px-3 py-2 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all ${
-                isLoginDropdownOpen
-                  ? "text-orange-600 bg-stone-50"
-                  : "text-stone-600 hover:text-orange-600"
-              }`}
-            >
-              Login Portal
-              <ChevronDown
-                className={`w-3 h-3 transition-transform duration-200 ${
-                  isLoginDropdownOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {isLoginDropdownOpen && (
-              <div className="absolute top-full right-0 w-48 py-2 mt-1 bg-white border border-stone-100 rounded-xl shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
-                {portalOptions.map((option) => (
-                  <Link
-                    key={option.name}
-                    href={option.href}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-orange-50 hover:text-orange-600 transition-colors"
-                  >
-                    <option.icon className={`w-4 h-4 ${option.color}`} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="group h-auto gap-1 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:text-primary data-[state=open]:bg-accent data-[state=open]:text-primary"
+              >
+                Login Portal
+                <ChevronDown className="size-3 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {portalOptions.map((option) => (
+                <DropdownMenuItem key={option.name} asChild>
+                  <Link href={option.href}>
+                    <option.icon className="size-4 text-primary" aria-hidden="true" />
                     {option.name}
                   </Link>
-                ))}
-              </div>
-            )}
-          </div>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
 
-        {/* Right side: CTA + Mobile toggle */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/student-portal/login"
-            className="whitespace-nowrap bg-orange-600 text-white px-4 py-2 md:px-6 md:py-2.5 rounded-full text-[11px] md:text-sm font-bold shadow-md hover:bg-orange-700 active:scale-95 transition-all"
-          >
-            Check Result
-          </Link>
-          <button
+        {/* Right side: theme, CTA, mobile toggle */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
+          <Button asChild className="hidden rounded-full px-5 font-bold shadow-sm md:inline-flex">
+            <Link href="/student-portal/login">Check Result</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="xl:hidden p-2 text-stone-800 hover:bg-stone-100 rounded-xl transition-colors"
+            className="size-11 xl:hidden"
             aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMobileMenuOpen}
           >
-            {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+            {isMobileMenuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
+          </Button>
         </div>
       </div>
     </header>

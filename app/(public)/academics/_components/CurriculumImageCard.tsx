@@ -23,7 +23,7 @@ const CurriculumImageCard = ({ image, title, index }: CurriculumImageCardProps) 
       <div className="relative z-10 group">
         {/* Decorative border */}
         <div 
-          className="absolute -inset-4 border border-stone-200 rounded-2xl -z-10 transition-transform duration-700 group-hover:scale-105" 
+          className="absolute -inset-4 border border-border rounded-2xl -z-10 transition-transform duration-700 group-hover:scale-105" 
           aria-hidden="true"
         />
         
@@ -39,23 +39,23 @@ const CurriculumImageCard = ({ image, title, index }: CurriculumImageCardProps) 
           />
           {/* Overlay */}
           <div 
-            className="absolute inset-0 bg-stone-900/10 group-hover:bg-transparent transition-colors" 
+            className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors" 
             aria-hidden="true"
           />
         </div>
 
         {/* Badge (decorative) */}
         <div 
-          className="absolute -bottom-6 -right-6 bg-white p-6 shadow-xl rounded-lg hidden md:block"
+          className="absolute -bottom-6 -right-6 bg-card p-6 shadow-xl rounded-lg hidden md:block"
           aria-hidden="true"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-100 rounded-full text-amber-700">
+            <div className="p-2 bg-primary/10 rounded-full text-primary">
               <Star className="w-5 h-5 fill-current" />
             </div>
             <div>
-              <p className="text-xs text-stone-500 uppercase font-bold tracking-widest">Accredited</p>
-              <p className="text-sm font-serif font-bold text-stone-800">Global Standards</p>
+              <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">Accredited</p>
+              <p className="text-sm font-serif font-bold text-foreground">Global Standards</p>
             </div>
           </div>
         </div>

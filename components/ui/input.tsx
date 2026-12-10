@@ -1,34 +1,20 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string
-  error?: string
-  icon?: React.ReactNode
+function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  return (
+    <input
+      type={type}
+      data-slot="input"
+      className={cn(
+        "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground bg-card border-input flex h-10 w-full min-w-0 rounded-lg border px-3 py-2 text-sm text-foreground shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-[3px]",
+        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+        className
+      )}
+      {...props}
+    />
+  );
 }
 
-export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, label, error, icon, ...props }, ref) => {
-    return (
-      <div className="w-full space-y-1.5">
-        {label && <label className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{label}</label>}
-        <div className="relative flex items-center">
-          {icon && <div className="absolute left-3 text-gray-400 pointer-events-none">{icon}</div>}
-          <input
-            type={type}
-            className={cn(
-              "flex h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-50 dark:focus:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-50",
-              icon && "pl-10",
-              error && "border-red-500 focus:ring-red-500 dark:border-red-500",
-              className
-            )}
-            ref={ref}
-            {...props}
-          />
-        </div>
-        {error && <p className="text-xs font-medium text-red-500">{error}</p>}
-      </div>
-    )
-  }
-)
-Input.displayName = "Input"
+export { Input };

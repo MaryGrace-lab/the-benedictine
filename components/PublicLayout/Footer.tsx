@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ShieldCheck, User, GraduationCap } from "lucide-react";
+import { ShieldCheck, User, GraduationCap, MapPin, Phone, Mail } from "lucide-react";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -18,15 +18,15 @@ const navLinks = [
 ];
 
 const portalOptions = [
-  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-red-400" },
-  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-emerald-400" },
-  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap, color: "text-blue-400" },
+  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-brand-gold" },
+  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-brand-gold" },
+  { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap, color: "text-brand-gold" },
 ];
 
 export default function Footer() {
   return (
-    <footer className="bg-[#1a0c04] text-stone-400 border-t border-white/5 pt-12 pb-8">
-      <div className="container mx-auto px-6 lg:px-12">
+    <footer className="bg-hero text-hero-foreground/70 border-t border-white/5 pt-12 pb-8">
+      <div className="content-container">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 mb-10">
           {/* Brand & Mission */}
           <div className="lg:col-span-4 space-y-4">
@@ -36,9 +36,9 @@ export default function Footer() {
                 alt="Logo"
                 width={32}
                 height={32}
-                className="bg-white p-0.5 rounded shadow-sm"
+                className="bg-card p-0.5 rounded shadow-sm"
               />
-              <span className="font-bold text-lg text-white tracking-tight">
+              <span className="font-bold text-lg text-hero-foreground tracking-tight">
                 The Benedictine Academy
               </span>
             </div>
@@ -50,13 +50,13 @@ export default function Footer() {
 
           {/* Quick Links */}
           <div className="lg:col-span-2">
-            <h4 className="text-white font-bold text-[11px] uppercase tracking-widest mb-4">
+            <h4 className="text-hero-foreground font-bold text-[11px] uppercase tracking-widest mb-4">
               Quick Links
             </h4>
             <ul className="space-y-2 text-[13px]">
               {navLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="hover:text-orange-500 transition-colors">
+                  <Link href={link.href} className="hover:text-brand-gold transition-colors">
                     {link.label}
                   </Link>
                 </li>
@@ -66,7 +66,7 @@ export default function Footer() {
 
           {/* Login Portals */}
           <div className="lg:col-span-2">
-            <h4 className="text-white font-bold text-[11px] uppercase tracking-widest mb-4">
+            <h4 className="text-hero-foreground font-bold text-[11px] uppercase tracking-widest mb-4">
               Login Portals
             </h4>
             <ul className="space-y-2 text-[13px]">
@@ -74,7 +74,7 @@ export default function Footer() {
                 <li key={portal.name}>
                   <Link
                     href={portal.href}
-                    className="flex items-center gap-2 hover:text-orange-500 transition-colors"
+                    className="flex items-center gap-2 hover:text-brand-gold transition-colors"
                   >
                     <portal.icon className={`w-4 h-4 ${portal.color}`} />
                     {portal.name}
@@ -87,25 +87,25 @@ export default function Footer() {
           {/* Contact & Hours */}
           <div className="lg:col-span-4 grid grid-cols-1 gap-6">
             <div>
-              <h4 className="text-white font-bold text-[11px] uppercase tracking-widest mb-4">
+              <h4 className="text-hero-foreground font-bold text-[11px] uppercase tracking-widest mb-4">
                 Contact Details
               </h4>
-              <ul className="space-y-2 text-[13px]">
-                <li className="flex gap-2">
-                  <span className="text-orange-500">📍</span>
-                  <span>37, Old Mechanic Road, Off Siluko Road, Benin City.</span>
+              <ul className="space-y-2.5 text-[13px]">
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-brand-gold shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>37, Old Mechanic Road, Off Siluko Road, Benin City, Edo State, Nigeria.</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-orange-500">📞</span>
-                  <a href="tel:+2347059443788" className="hover:text-white transition-colors">
+                <li className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-brand-gold shrink-0" aria-hidden="true" />
+                  <a href="tel:+2347059443788" className="hover:text-hero-foreground transition-colors">
                     +234 705 944 3788
                   </a>
                 </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-orange-500">✉️</span>
+                <li className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-brand-gold shrink-0" aria-hidden="true" />
                   <a
                     href="mailto:thebenedictineacademy@gmail.com"
-                    className="hover:text-white transition-colors text-[12px]"
+                    className="hover:text-hero-foreground transition-colors text-[12px]"
                   >
                     thebenedictineacademy@gmail.com
                   </a>
@@ -114,19 +114,19 @@ export default function Footer() {
             </div>
 
             <div>
-              <h4 className="text-white font-bold text-[11px] uppercase tracking-widest mb-3">
+              <h4 className="text-hero-foreground font-bold text-[11px] uppercase tracking-widest mb-3">
                 School Hours
               </h4>
               <div className="max-w-60 space-y-1.5 text-[12px]">
                 <div className="flex justify-between border-b border-white/5 pb-1">
                   <span className="opacity-60">Mon — Thu</span>
-                  <span className="text-stone-200">07:30 - 16:00</span>
+                  <span className="text-hero-foreground">07:30 - 16:00</span>
                 </div>
                 <div className="flex justify-between border-b border-white/5 pb-1">
                   <span className="opacity-60">Friday</span>
-                  <span className="text-stone-200">07:30 - 14:00</span>
+                  <span className="text-hero-foreground">07:30 - 14:00</span>
                 </div>
-                <div className="flex justify-between text-orange-500 font-bold italic pt-0.5">
+                <div className="flex justify-between text-brand-gold font-bold italic pt-0.5">
                   <span>Weekend</span>
                   <span>Closed</span>
                 </div>
@@ -147,19 +147,20 @@ export default function Footer() {
                 href="https://wa.me/2348109421176"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-orange-400 hover:text-orange-300 transition-colors font-medium"
+                className="text-brand-gold hover:text-brand-gold transition-colors font-medium"
               >
                 Mary Umoize
               </a>
             </p>
-            <span className="text-stone-600">|</span>
+            <span className="text-hero-foreground/40">|</span>
             <a
               href="https://wa.me/2348109421176"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-hero-foreground transition-colors"
             >
-              📞 +234 810 942 1176
+              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>+234 810 942 1176</span>
             </a>
           </div>
         </div>

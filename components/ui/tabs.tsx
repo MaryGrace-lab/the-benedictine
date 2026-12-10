@@ -1,49 +1,65 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+"use client";
 
-interface TabsContextProps {
-  activeTab: string
-  setActiveTab: (value: string) => void
-}
-const TabsContext = React.createContext<TabsContextProps | undefined>(undefined)
+import * as React from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { cn } from "@/lib/utils";
 
-export function Tabs({ defaultValue, children, className }: { defaultValue: string, children: React.ReactNode, className?: string }) {
-  const [activeTab, setActiveTab] = React.useState(defaultValue)
+function Tabs({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Root>) {
   return (
-    <TabsContext.Provider value={{ activeTab, setActiveTab }}>
-      <div className={cn("w-full space-y-4", className)}>{children}</div>
-    </TabsContext.Provider>
-  )
-}
-
-export function TabsList({ children, className }: { children: React.ReactNode, className?: string }) {
-  return (
-    <div className={cn("inline-flex items-center justify-center rounded-xl bg-gray-100 p-1 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700/60", className)}>
-      {children}
-    </div>
-  )
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      className={cn("flex flex-col gap-4", className)}
+      {...props}
+    />
+  );
 }
 
-export function TabsTrigger({ value, children }: { value: string, children: React.ReactNode }) {
-  const context = React.useContext(TabsContext)
-  if (!context) throw new Error("TabsTrigger must be within a Tabs component")
-  const isSelected = context.activeTab === value
+function TabsList({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <button
-      onClick={() => context.setActiveTab(value)}
+    <TabsPrimitive.List
+      data-slot="tabs-list"
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold tracking-wide transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
-        isSelected ? "bg-white text-gray-950 shadow-sm dark:bg-gray-900 dark:text-gray-50" : "hover:text-gray-900 dark:hover:text-gray-100"
+        "bg-muted text-muted-foreground inline-flex h-10 w-fit items-center justify-center rounded-xl p-1 border border-border",
+        className
       )}
-    >
-      {children}
-    </button>
-  )
+      {...props}
+    />
+  );
 }
 
-export function TabsContent({ value, children }: { value: string, children: React.ReactNode }) {
-  const context = React.useContext(TabsContext)
-  if (!context) throw new Error("TabsContent must be within a Tabs component")
-  if (context.activeTab !== value) return null
-  return <div className="animate-in fade-in-50 duration-200">{children}</div>
+function TabsTrigger({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      className={cn(
+        "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+        className
+      )}
+      {...props}
+    />
+  );
 }
+
+function TabsContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return (
+    <TabsPrimitive.Content
+      data-slot="tabs-content"
+      className={cn("flex-1 outline-none", className)}
+      {...props}
+    />
+  );
+}
+
+export { Tabs, TabsList, TabsTrigger, TabsContent };

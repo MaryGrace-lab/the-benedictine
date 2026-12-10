@@ -1,288 +1,479 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// View Students Client — Client Component
-// Handles filters, search, modals, and UI.
-// Receives students as props from server.
-// Clicking a student name opens their profile.
-// ──────────────────────────────────────────────
-
-import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Toaster } from "react-hot-toast";
-import toast from "react-hot-toast";
-import LogoutButton from "@/components/ui/LogoutButton";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  UserPlus,
+  Pencil,
+  Trash2,
+  Eye,
+  CheckCircle2,
+  Clock,
+  ArrowUpCircle,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import EditStudentModal, { type EditableStudent } from "@/components/ui/EditStudentModal";
 import DeleteConfirmModal from "@/components/ui/DeleteConfirmModal";
-import EditStudentModal from "@/components/ui/EditStudentModal";
-import PasswordRevealModal from "@/components/ui/PasswordRevealModal";
+import { SCHOOL_CLASSES, formatStream, formatTerm, formatScore } from "@/lib/constants";
 
-// ── Types ──
-type Student = {
+export interface StudentListItem {
   id: string;
   studentId: string;
   firstName: string;
   lastName: string;
+  gender?: string | null;
   class: string;
   studentType: string | null;
   guardianName: string | null;
   guardianPhone: string | null;
-  createdAt: Date;
-};
-
-interface Props {
-  initialStudents: Student[];
+  createdAt: string;
+  hasActiveResult: boolean;
+  activeAverage: number | null;
 }
 
-export default function ViewStudentsClient({ initialStudents }: Props) {
+interface Props {
+  initialStudents: StudentListItem[];
+  initialClassFilter?: string;
+  activeSession: { id: string; year: string; term: string } | null;
+}
+
+export default function ViewStudentsClient({
+  initialStudents,
+  initialClassFilter = "",
+  activeSession,
+}: Props) {
   const router = useRouter();
-  const [students, setStudents] = useState<Student[]>(initialStudents);
-  const [classes, setClasses] = useState<string[]>([]);
-  const [selectedClass, setSelectedClass] = useState("");
+  const [students, setStudents] = useState<StudentListItem[]>(initialStudents);
+  const [selectedClass, setSelectedClass] = useState<string>(
+    initialClassFilter || "ALL"
+  );
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
-  const [editTarget, setEditTarget] = useState<Student | null>(null);
-  const [passwordTarget, setPasswordTarget] = useState<{ studentId: string; name: string } | null>(null);
 
-  // Extract unique classes on mount
+  // Modals & selection
+  const [editTarget, setEditTarget] = useState<EditableStudent | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StudentListItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [promoteTargetClass, setPromoteTargetClass] = useState<string>("JSS 2");
+  const [promoting, setPromoting] = useState(false);
+
+  // Always sync with refreshed server props
   useEffect(() => {
-    const uniqueClasses = [...new Set(initialStudents.map((s) => s.class))].sort();
-    setClasses(uniqueClasses);
+    setStudents(initialStudents);
   }, [initialStudents]);
 
-  // Fetch filtered students when class changes
-  useEffect(() => {
-    if (!selectedClass) {
-      setStudents(initialStudents);
-      return;
-    }
-    fetchStudents();
-  }, [selectedClass]);
-
-  const fetchStudents = async () => {
+  const fetchFreshStudents = useCallback(async (classFilter = selectedClass) => {
     setLoading(true);
     try {
-      const url = selectedClass
-        ? `/api/students?class=${encodeURIComponent(selectedClass)}`
-        : "/api/students";
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.students) setStudents(data.students);
+      const params = new URLSearchParams({ portalRole: "ADMIN" });
+      if (classFilter && classFilter !== "ALL") {
+        params.set("class", classFilter);
+      }
+      const res = await fetch(`/api/students?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStudents(data.students || []);
+      }
     } catch {
-      toast.error("Failed to load students");
+      toast.error("Failed to refresh student directory");
     } finally {
       setLoading(false);
     }
+  }, [selectedClass]);
+
+  const handleClassChange = (val: string) => {
+    setSelectedClass(val);
+    setSelectedIds(new Set());
+    fetchFreshStudents(val);
   };
 
-  const handleDeleted = () => {
-    toast.success("Student deleted successfully");
-    fetchStudents();
+  const filteredStudents = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return students.filter((s) => {
+      if (selectedClass !== "ALL" && s.class !== selectedClass) return false;
+      if (statusFilter === "UPLOADED" && !s.hasActiveResult) return false;
+      if (statusFilter === "PENDING" && s.hasActiveResult) return false;
+      if (!q) return true;
+      return (
+        `${s.firstName} ${s.lastName}`.toLowerCase().includes(q) ||
+        s.studentId.toLowerCase().includes(q) ||
+        (s.guardianName || "").toLowerCase().includes(q)
+      );
+    });
+  }, [students, selectedClass, statusFilter, search]);
+
+  const allVisibleSelected =
+    filteredStudents.length > 0 &&
+    filteredStudents.every((s) => selectedIds.has(s.studentId));
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredStudents.map((s) => s.studentId)));
+    }
   };
 
-  // Filter by search query
-  const filteredStudents = students.filter((s) => {
-    if (!search) return true;
-    const query = search.toLowerCase();
-    return (
-      s.firstName.toLowerCase().includes(query) ||
-      s.lastName.toLowerCase().includes(query) ||
-      s.studentId.toLowerCase().includes(query)
+  const toggleSelectOne = (studentId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) next.delete(studentId);
+      else next.add(studentId);
+      return next;
+    });
+  };
+
+  const handleBulkPromote = async () => {
+    if (selectedIds.size === 0) return;
+    setPromoting(true);
+    try {
+      const res = await fetch("/api/students/promote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentIds: Array.from(selectedIds),
+          targetClass: promoteTargetClass,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to promote students");
+        return;
+      }
+      toast.success(data.message || "Students promoted");
+      setSelectedIds(new Set());
+      await fetchFreshStudents(selectedClass);
+      router.refresh();
+    } catch {
+      toast.error("Network error while promoting students");
+    } finally {
+      setPromoting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const res = await fetch("/api/students/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: deleteTarget.studentId,
+        confirmation: "DELETE",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to delete student");
+    }
+    toast.success(`Deleted ${deleteTarget.firstName} ${deleteTarget.lastName}`);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(deleteTarget.studentId);
+      return next;
+    });
+    // Optimistically remove AND fetch fresh from server + revalidate RSC
+    setStudents((prev) =>
+      prev.filter((s) => s.studentId !== deleteTarget.studentId)
     );
-  });
+    await fetchFreshStudents(selectedClass);
+    router.refresh();
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <Toaster position="top-center" />
-
-      {/* Modals */}
-      {deleteTarget && (
-        <DeleteConfirmModal
-          isOpen={!!deleteTarget}
-          studentName={`${deleteTarget.firstName} ${deleteTarget.lastName}`}
-          studentId={deleteTarget.studentId}
-          cardId={deleteTarget.studentId}
-          onClose={() => setDeleteTarget(null)}
-          onDeleted={handleDeleted}
-        />
-      )}
-      {editTarget && (
-        <EditStudentModal
-          isOpen={!!editTarget}
-          student={editTarget}
-          onClose={() => setEditTarget(null)}
-          onUpdated={fetchStudents}
-        />
-      )}
-      {passwordTarget && (
-        <PasswordRevealModal
-          isOpen={!!passwordTarget}
-          studentId={passwordTarget.studentId}
-          studentName={passwordTarget.name}
-          onClose={() => setPasswordTarget(null)}
-        />
-      )}
-
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">View Students</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              {filteredStudents.length} student{filteredStudents.length !== 1 ? "s" : ""} found
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push("/admin-portal/students/create")}
-              className="px-4 py-2 bg-[#270f01] text-white rounded-lg text-sm font-medium hover:bg-[#3d1902] transition-all"
-            >
-              + Create Student
-            </button>
-            <LogoutButton type="admin" />
-          </div>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Students Directory
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {activeSession
+              ? `Showing active result status for ${activeSession.year} (${formatTerm(activeSession.term)}).`
+              : "Manage student profiles, class placements, and academic records."}
+          </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchFreshStudents(selectedClass)}
+            disabled={loading}
+            className="gap-1.5"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+          <Button asChild size="sm" className="gap-1.5">
+            <Link href="/admin-portal/students/create">
+              <UserPlus className="h-4 w-4" />
+              Add / Bulk Import Students
+            </Link>
+          </Button>
+        </div>
+      </div>
 
-        {/* Filters */}
-        <div className="bg-white p-4 rounded-xl border shadow-sm mb-6">
-          <div className="grid md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="class-filter" className="block text-xs font-medium text-slate-600 mb-1">
-                Filter by Class
-              </label>
-              <select
-                id="class-filter" aria-label="Filter by Class"
-                value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border rounded-lg text-sm"
-              >
-                <option value="">All Classes</option>
-                {classes.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="search" className="block text-xs font-medium text-slate-600 mb-1">
-                Search by Name or Card ID
-              </label>
-              <input
-                id="search" type="text" value={search}
+      {/* Filters & Bulk Promotion Bar */}
+      <Card className="py-4">
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-5 relative">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search..."
-                aria-label="Search students by name or card ID"
-                className="w-full p-2.5 bg-slate-50 border rounded-lg text-sm"
+                placeholder="Search by name, Card ID, or guardian..."
+                className="pl-9"
               />
             </div>
-          </div>
-        </div>
 
-        {/* Students Table */}
-        {loading ? (
-          <div className="bg-white rounded-xl border shadow-sm p-10 text-center">
-            <p className="text-slate-500 animate-pulse">Loading students...</p>
-          </div>
-        ) : filteredStudents.length === 0 ? (
-          <div className="bg-white rounded-xl border shadow-sm p-10 text-center">
-            <p className="text-slate-500">No students found.</p>
-            <button
-              onClick={() => router.push("/admin-portal/students/create")}
-              className="mt-4 px-4 py-2 bg-[#270f01] text-white rounded-lg text-sm hover:bg-[#3d1902] transition-all"
-            >
-              Create First Student
-            </button>
-          </div>
-        ) : (
-          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" aria-label="Students List">
-                <thead>
-                  <tr className="bg-slate-50 text-xs font-semibold text-slate-500 border-b">
-                    <th className="p-3 text-left">Card ID</th>
-                    <th className="p-3 text-left">Name</th>
-                    <th className="p-3 text-left">Class</th>
-                    <th className="p-3 text-left hidden md:table-cell">Guardian</th>
-                    <th className="p-3 text-left hidden md:table-cell">Phone</th>
-                    <th className="p-3 text-left hidden lg:table-cell">Created</th>
-                    <th className="p-3 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredStudents.map((student) => (
-                    <tr key={student.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-3 font-mono text-xs font-medium text-slate-700">
-                        {student.studentId}
-                      </td>
-                      {/* Clickable name → Profile page */}
-                      <td className="p-3 font-medium">
-                        <Link
-                          href={`/admin-portal/students/${student.studentId}`}
-                          className="text-[#8B5E3C] hover:text-[#3D1902] hover:underline font-bold"
-                        >
-                          {student.lastName} {student.firstName}
-                        </Link>
-                      </td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded-full text-xs font-medium">
-                          {student.class}
-                        </span>
-                      </td>
-                      <td className="p-3 text-slate-600 hidden md:table-cell">
-                        {student.guardianName || "—"}
-                      </td>
-                      <td className="p-3 text-slate-600 hidden md:table-cell">
-                        {student.guardianPhone || "—"}
-                      </td>
-                      <td className="p-3 text-slate-500 text-xs hidden lg:table-cell">
-                        {new Date(student.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="p-3 text-center">
-                        <div className="flex items-center gap-2 justify-center">
-                          <button
-                            onClick={() =>
-                              setPasswordTarget({
-                                studentId: student.studentId,
-                                name: `${student.firstName} ${student.lastName}`,
-                              })
-                            }
-                            className="px-3 py-1.5 bg-amber-50 text-amber-600 rounded-lg text-xs font-semibold hover:bg-amber-100 transition-all"
-                            title="View Password"
-                            aria-label={`View password for ${student.firstName} ${student.lastName}`}
-                          >
-                            🔑
-                          </button>
-                          <button
-                            onClick={() => setEditTarget(student)}
-                            className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-100 transition-all"
-                            aria-label={`Edit ${student.firstName} ${student.lastName}`}
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            onClick={() => setDeleteTarget(student)}
-                            className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 transition-all"
-                            aria-label={`Delete ${student.firstName} ${student.lastName}`}
-                          >
-                            🗑
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+            <div className="sm:col-span-4">
+              <Select value={selectedClass} onValueChange={handleClassChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by class" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Classes</SelectItem>
+                  {SCHOOL_CLASSES.map((cls) => (
+                    <SelectItem key={cls} value={cls}>
+                      {cls}
+                    </SelectItem>
                   ))}
-                </tbody>
-              </table>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="sm:col-span-3">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Result status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Result Status</SelectItem>
+                  <SelectItem value="UPLOADED">Results Uploaded</SelectItem>
+                  <SelectItem value="PENDING">Pending Results</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-        )}
 
-        <button
-          onClick={() => router.push("/admin-portal/dashboard")}
-          className="w-full mt-4 py-3 text-slate-600 hover:text-slate-800 font-medium text-sm"
-        >
-          ← Back to Dashboard
-        </button>
-      </div>
+          {selectedIds.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/10 border border-primary/20 px-4 py-2.5">
+              <span className="text-xs sm:text-sm font-semibold text-foreground">
+                {selectedIds.size} student{selectedIds.size === 1 ? "" : "s"}{" "}
+                selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={promoteTargetClass}
+                  onValueChange={setPromoteTargetClass}
+                >
+                  <SelectTrigger className="w-32 h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SCHOOL_CLASSES.map((cls) => (
+                      <SelectItem key={cls} value={cls}>
+                        {cls}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  onClick={handleBulkPromote}
+                  disabled={promoting}
+                  className="gap-1.5"
+                >
+                  {promoting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ArrowUpCircle className="h-3.5 w-3.5" />
+                  )}
+                  Promote Selected
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Students Table */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base sm:text-lg">
+            Showing {filteredStudents.length} Student
+            {filteredStudents.length === 1 ? "" : "s"}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {filteredStudents.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+              No students match the current filters.
+            </div>
+          ) : (
+            <Table ariaLabel="Students list">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allVisibleSelected}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Select all visible students"
+                    />
+                  </TableHead>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Active Term Result</TableHead>
+                  <TableHead>Guardian</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredStudents.map((student) => (
+                  <TableRow key={student.id}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selectedIds.has(student.studentId)}
+                        onCheckedChange={() =>
+                          toggleSelectOne(student.studentId)
+                        }
+                        aria-label={`Select ${student.firstName} ${student.lastName}`}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/admin-portal/students/${student.studentId}`}
+                        className="font-semibold text-foreground hover:text-primary transition-colors block"
+                      >
+                        {student.firstName} {student.lastName}
+                      </Link>
+                      <span className="text-xs font-mono text-muted-foreground">
+                        {student.studentId}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Badge variant="secondary">{student.class}</Badge>
+                      {student.studentType && (
+                        <Badge variant="outline" className="ml-1.5 text-[11px]">
+                          {formatStream(student.studentType)}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {student.hasActiveResult ? (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Uploaded
+                          {student.activeAverage !== null
+                            ? ` (${formatScore(student.activeAverage, "%")})`
+                            : ""}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="gap-1 text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          Pending
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <p className="font-medium text-foreground">
+                        {student.guardianName || "—"}
+                      </p>
+                      {student.guardianPhone && (
+                        <p className="text-muted-foreground">
+                          {student.guardianPhone}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`View ${student.firstName}`}
+                        >
+                          <Link
+                            href={`/admin-portal/students/${student.studentId}`}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${student.firstName}`}
+                          onClick={() => setEditTarget(student)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${student.firstName}`}
+                          onClick={() => setDeleteTarget(student)}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <EditStudentModal
+        isOpen={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        student={editTarget}
+        onSuccess={() => {
+          fetchFreshStudents(selectedClass);
+        }}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Delete Student Account"
+        itemName={
+          deleteTarget
+            ? `${deleteTarget.firstName} ${deleteTarget.lastName} (${deleteTarget.studentId})`
+            : ""
+        }
+        warningMessage="This permanently removes the student and all of their results, attendance, and social behaviour records."
+      />
     </div>
   );
 }

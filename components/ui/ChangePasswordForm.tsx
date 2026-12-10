@@ -1,15 +1,12 @@
 "use client";
 
-// ──────────────────────────────────────────────
-// Change Password Form — Reusable Client Component
-// Used by Admin, Teacher, and Student portals.
-// Includes show/hide password toggle on all fields.
-// ──────────────────────────────────────────────
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
-import toast from "react-hot-toast";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   role: "student" | "admin" | "teacher";
@@ -22,137 +19,180 @@ export default function ChangePasswordForm({ role, redirectTo }: Props) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // Toggle states for each password field
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [csrfToken, setCsrfToken] = useState("");
+
+  useEffect(() => {
+    async function fetchCsrf() {
+      try {
+        const res = await fetch("/api/auth/csrf-token", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          setCsrfToken(data.token);
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+    fetchCsrf();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (newPassword !== confirmPassword) {
+    const trimmedCurrent = currentPassword.trim();
+    const trimmedNew = newPassword.trim();
+    const trimmedConfirm = confirmPassword.trim();
+
+    if (!trimmedCurrent || !trimmedNew || !trimmedConfirm) {
+      toast.error("Please fill in all password fields");
+      return;
+    }
+
+    if (trimmedNew !== trimmedConfirm) {
       toast.error("New passwords do not match");
       return;
     }
 
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (trimmedNew.length < 8) {
+      toast.error("Password must be at least 8 characters");
+      return;
+    }
+
+    if (trimmedCurrent === trimmedNew) {
+      toast.error("New password must be different from your current password");
       return;
     }
 
     setLoading(true);
 
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (csrfToken) {
+        headers["x-csrf-token"] = csrfToken;
+      }
+
       const res = await fetch("/api/auth/change-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword, role }),
+        headers,
+        body: JSON.stringify({
+          currentPassword: trimmedCurrent,
+          newPassword: trimmedNew,
+          role,
+        }),
       });
 
       const data = await res.json();
 
       if (res.ok) {
-        toast.success("Password changed! Please login again.");
+        toast.success("Password updated! Signing you out to log in again...");
         await fetch(`/api/auth/${role}-logout`, { method: "POST" });
-        setTimeout(() => router.push(redirectTo), 1500);
+        router.push(redirectTo);
+        router.refresh();
       } else {
         toast.error(data.error || "Failed to change password");
       }
     } catch {
-      toast.error("Network error");
+      toast.error("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Current Password */}
-      <div>
-        <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-600 mb-1">
-          Current Password
-        </label>
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <div className="space-y-1.5">
+        <Label htmlFor="currentPassword">Current Password</Label>
         <div className="relative">
-          <input
+          <Input
             id="currentPassword"
             type={showCurrent ? "text" : "password"}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             placeholder="Enter current password"
-            className="w-full p-3 pr-12 border rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
+            className="pr-10"
             required
+            disabled={loading}
+            autoComplete="current-password"
           />
           <button
             type="button"
-            onClick={() => setShowCurrent(!showCurrent)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            aria-label={showCurrent ? "Hide password" : "Show password"}
+            onClick={() => setShowCurrent((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+            aria-label={showCurrent ? "Hide current password" : "Show current password"}
           >
-            {showCurrent ? <EyeOff size={20} /> : <Eye size={20} />}
+            {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* New Password */}
-      <div>
-        <label htmlFor="newPassword" className="block text-sm font-medium text-slate-600 mb-1">
-          New Password
-        </label>
+      <div className="space-y-1.5">
+        <Label htmlFor="newPassword">New Password</Label>
         <div className="relative">
-          <input
+          <Input
             id="newPassword"
             type={showNew ? "text" : "password"}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Enter new password (min 6 characters)"
-            className="w-full p-3 pr-12 border rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
+            placeholder="Min 8 chars, uppercase, lowercase & number"
+            className="pr-10"
             required
+            disabled={loading}
+            autoComplete="new-password"
           />
           <button
             type="button"
-            onClick={() => setShowNew(!showNew)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            aria-label={showNew ? "Hide password" : "Show password"}
+            onClick={() => setShowNew((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+            aria-label={showNew ? "Hide new password" : "Show new password"}
           >
-            {showNew ? <EyeOff size={20} /> : <Eye size={20} />}
+            {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* Confirm New Password */}
-      <div>
-        <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-600 mb-1">
-          Confirm New Password
-        </label>
+      <div className="space-y-1.5">
+        <Label htmlFor="confirmPassword">Confirm New Password</Label>
         <div className="relative">
-          <input
+          <Input
             id="confirmPassword"
             type={showConfirm ? "text" : "password"}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Re-enter new password"
-            className="w-full p-3 pr-12 border rounded-lg outline-none focus:ring-2 focus:ring-[#8B5E3C]/20"
+            className="pr-10"
             required
+            disabled={loading}
+            autoComplete="new-password"
           />
           <button
             type="button"
-            onClick={() => setShowConfirm(!showConfirm)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            aria-label={showConfirm ? "Hide password" : "Show password"}
+            onClick={() => setShowConfirm((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+            aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
           >
-            {showConfirm ? <EyeOff size={20} /> : <Eye size={20} />}
+            {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full py-3 bg-[#270f01] text-white rounded-lg font-semibold hover:bg-[#3d1902] disabled:opacity-50 transition-all"
-      >
-        {loading ? "Changing..." : "Change Password"}
-      </button>
+      <Button type="submit" disabled={loading} className="w-full gap-2">
+        {loading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Updating Password...
+          </>
+        ) : (
+          <>
+            <ShieldCheck className="h-4 w-4" />
+            Update Password
+          </>
+        )}
+      </Button>
     </form>
   );
 }

@@ -14,7 +14,7 @@ export const curriculumSections: CurriculumSection[] = [
     ],
     image: '/primary.jpg',
     iconKey: 'bookOpen',
-    accent: "bg-amber-100 text-amber-900"
+    accent: "bg-primary/10 text-primary"
   },
   {
     id: 'secondary',
@@ -29,6 +29,6 @@ export const curriculumSections: CurriculumSection[] = [
     ],
     image: '/secondary.jpg',
     iconKey: 'graduationCap',
-    accent: "bg-orange-100 text-orange-900"
+    accent: "bg-brand-gold/20 text-foreground"
   },
 ];

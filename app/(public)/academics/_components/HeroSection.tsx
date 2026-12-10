@@ -8,7 +8,7 @@ interface HeroSectionProps {
 
 export default function HeroSection({ scrollToRef }: HeroSectionProps) {
   return (
-    <section className="relative h-[80vh] flex items-center overflow-hidden bg-[#2C1810]">
+    <section className="relative h-[80vh] flex items-center overflow-hidden bg-hero">
       {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <Image
@@ -20,12 +20,12 @@ export default function HeroSection({ scrollToRef }: HeroSectionProps) {
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#2C1810] via-[#2C1810]/80 to-transparent"
+          className="absolute inset-0 bg-gradient-to-r from-hero via-hero/80 to-transparent"
           aria-hidden="true"
         />
       </div>
 
-      <div className="container mx-auto px-6 relative z-10">
+      <div className="content-container relative z-10">
         <AnimatedHero />
 
           <ScrollToProgramsButton programsRef={scrollToRef} />
@@ -34,7 +34,7 @@ export default function HeroSection({ scrollToRef }: HeroSectionProps) {
 
       {/* Gradient fade */}
       <div
-        className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#FDFCFB] to-transparent"
+        className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-card to-transparent"
         aria-hidden="true"
       />
     </section>

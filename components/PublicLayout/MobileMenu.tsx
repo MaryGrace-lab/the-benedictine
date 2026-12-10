@@ -6,6 +6,7 @@
 // ──────────────────────────────────────────────
 
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -31,8 +32,8 @@ const navLinks = [
 ];
 
 const portalOptions = [
-  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-red-600" },
-  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-emerald-600" },
+  { name: "Admin Portal", href: "/admin-portal/login", icon: ShieldCheck, color: "text-destructive" },
+  { name: "Teacher Portal", href: "/teacher-portal/login", icon: User, color: "text-success" },
   { name: "Student Portal", href: "/student-portal/login", icon: GraduationCap, color: "text-blue-600" },
 ];
 
@@ -46,13 +47,13 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
     <div className="xl:hidden fixed inset-0 z-40 animate-in fade-in duration-200">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
-        aria-label="Close menu"
+        aria-hidden="true"
       />
 
       {/* Menu Panel */}
-      <div className="absolute top-[72px] inset-x-4 max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-stone-100 overflow-hidden flex flex-col animate-in slide-in-from-top-4 duration-300">
+      <div className="absolute top-[72px] inset-x-4 max-h-[85vh] bg-card rounded-3xl shadow-2xl border border-border overflow-hidden flex flex-col animate-in slide-in-from-top-4 duration-300">
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4">
           {/* Navigation Grid */}
@@ -64,13 +65,13 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                 onClick={onClose}
                 className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border transition-all ${
                   pathname === link.href
-                    ? "bg-orange-50 border-orange-200 text-orange-700 shadow-sm"
-                    : "bg-stone-50/50 border-transparent text-stone-600 active:bg-stone-100"
+                    ? "bg-primary/10 border-primary/30 text-primary shadow-sm"
+                    : "bg-muted/50 border-transparent text-muted-foreground active:bg-muted"
                 }`}
               >
                 <link.icon
                   className={`w-5 h-5 ${
-                    pathname === link.href ? "text-orange-600" : "text-stone-400"
+                    pathname === link.href ? "text-primary" : "text-muted-foreground"
                   }`}
                 />
                 <span className="text-[11px] font-bold uppercase tracking-wider">
@@ -80,24 +81,35 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
             ))}
           </div>
 
+          {/* Check Result – new CTA */}
+          <div className="mb-4">
+            <Button asChild size="lg" className="w-full rounded-2xl font-bold">
+              <Link href="/student-portal/login" onClick={onClose}>
+                Check Result
+              </Link>
+            </Button>
+          </div>
+
           {/* Portal Dropdown */}
           <div className="space-y-2">
-            <button
+            <Button
+              variant="outline"
               onClick={() => setIsPortalDropdownOpen(!isPortalDropdownOpen)}
-              className="w-full flex items-center justify-between p-4 bg-stone-50 rounded-2xl border border-stone-100 active:bg-stone-100 transition-all"
+              aria-expanded={isPortalDropdownOpen}
+              className="h-auto w-full justify-between rounded-2xl bg-muted p-4"
             >
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm">
-                  <LockKeyhole className="w-5 h-5 text-orange-600" />
+                <div className="w-10 h-10 rounded-xl bg-card flex items-center justify-center shadow-sm">
+                  <LockKeyhole className="w-5 h-5 text-primary" />
                 </div>
-                <span className="text-sm font-bold text-stone-700">Login Portal</span>
+                <span className="text-sm font-bold text-foreground/80">Login Portal</span>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${
+                className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${
                   isPortalDropdownOpen ? "rotate-180" : ""
                 }`}
               />
-            </button>
+            </Button>
 
             {isPortalDropdownOpen && (
               <div className="ml-4 space-y-2 animate-in slide-in-from-top-2 duration-200">
@@ -106,15 +118,15 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                     key={option.name}
                     href={option.href}
                     onClick={onClose}
-                    className="flex items-center justify-between p-3 bg-white rounded-xl border border-stone-100 active:bg-stone-50 transition-all hover:border-orange-200"
+                    className="flex items-center justify-between p-3 bg-card rounded-xl border border-border active:bg-muted transition-all hover:border-primary/30"
                   >
                     <div className="flex items-center gap-3">
-                      <option.icon className={`w-4 h-4 ${option.color}`} />
-                      <span className="text-sm font-medium text-stone-600">
+                      <option.icon className="w-4 h-4 text-primary" />
+                      <span className="text-sm font-medium text-muted-foreground">
                         {option.name}
                       </span>
                     </div>
-                    <ChevronDown className="w-3 h-3 text-stone-300 -rotate-90" />
+                    <ChevronDown className="w-3 h-3 text-muted-foreground -rotate-90" />
                   </Link>
                 ))}
               </div>
@@ -123,8 +135,8 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
         </div>
 
         {/* Footer Tagline */}
-        <div className="p-4 bg-stone-50 border-t border-stone-100 text-center">
-          <p className="text-[11px] text-stone-400 font-medium italic">
+        <div className="p-4 bg-muted border-t border-border text-center">
+          <p className="text-[11px] text-muted-foreground font-medium italic">
             Learning in Wisdom
           </p>
         </div>

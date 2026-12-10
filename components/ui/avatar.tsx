@@ -1,31 +1,52 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+"use client";
 
-export interface AvatarProps {
-  name: string
-  src?: string
-  className?: string
-  showStatus?: boolean
-  status?: 'active' | 'inactive' | 'away'
-}
+import * as React from "react";
+import { Avatar as AvatarPrimitive } from "radix-ui";
+import { cn } from "@/lib/utils";
 
-export function Avatar({ name, src, className, showStatus, status = 'active' }: AvatarProps) {
-  const initials = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+function Avatar({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Root>) {
   return (
-    <div className={cn("relative inline-flex items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-indigo-500 font-semibold text-white uppercase shadow-sm select-none h-10 w-10 text-sm", className)}>
-      {src ? (
-        <img src={src} alt={name} className="h-full w-full rounded-full object-cover" />
-      ) : (
-        <span>{initials}</span>
+    <AvatarPrimitive.Root
+      data-slot="avatar"
+      className={cn(
+        "relative flex size-9 shrink-0 overflow-hidden rounded-full",
+        className
       )}
-      {showStatus && (
-        <span className={cn(
-          "absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white dark:border-gray-900",
-          status === 'active' && 'bg-emerald-500',
-          status === 'inactive' && 'bg-gray-400',
-          status === 'away' && 'bg-amber-500'
-        )} />
-      )}
-    </div>
-  )
+      {...props}
+    />
+  );
 }
+
+function AvatarImage({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+  return (
+    <AvatarPrimitive.Image
+      data-slot="avatar-image"
+      className={cn("aspect-square size-full object-cover", className)}
+      {...props}
+    />
+  );
+}
+
+function AvatarFallback({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Fallback>) {
+  return (
+    <AvatarPrimitive.Fallback
+      data-slot="avatar-fallback"
+      className={cn(
+        "bg-primary/15 text-primary flex size-full items-center justify-center rounded-full text-xs font-bold",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export { Avatar, AvatarImage, AvatarFallback };

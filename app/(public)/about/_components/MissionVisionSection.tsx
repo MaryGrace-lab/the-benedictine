@@ -4,7 +4,7 @@ import { MissionCard } from './AboutAnimations';
 const MissionVisionSection = () => {
   return (
     <section className="py-24 relative overflow-hidden">
-      <div className="container mx-auto px-6 lg:px-12">
+      <div className="content-container">
         <div className="grid md:grid-cols-2 gap-8">
           <MissionCard
             iconKey="target"

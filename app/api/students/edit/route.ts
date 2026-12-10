@@ -1,13 +1,15 @@
 // app/api/students/edit/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { revalidateAllPortals } from "@/lib/revalidation";
+import { Prisma } from "@prisma/client";
 
 export async function PUT(req: Request) {
   try {
-    const adminSession = await getAdminFromSession();
+    const admin = await getAuthenticatedAdmin();
 
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -15,18 +17,21 @@ export async function PUT(req: Request) {
       originalStudentId,
       firstName,
       lastName,
+      gender,
       studentId,
       studentClass,
-      studentType, // ← ADDED
+      studentType,
       guardianName,
       guardianPhone,
     } = await req.json();
 
     if (!originalStudentId) {
-      return NextResponse.json({ error: "Original Student ID is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Original Student ID is required" },
+        { status: 400 }
+      );
     }
 
-    // Check if student exists
     const existing = await prisma.student.findUnique({
       where: { studentId: originalStudentId },
     });
@@ -35,7 +40,6 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
-    // If studentId is being changed, check it doesn't conflict
     if (studentId && studentId !== originalStudentId) {
       const duplicate = await prisma.student.findUnique({
         where: { studentId },
@@ -48,18 +52,26 @@ export async function PUT(req: Request) {
       }
     }
 
+    const updateData: Prisma.StudentUpdateInput = {
+      studentId: studentId?.trim() || existing.studentId,
+      firstName: firstName?.trim() || existing.firstName,
+      lastName: lastName?.trim() || existing.lastName,
+      gender: gender !== undefined ? gender : existing.gender,
+      class: studentClass?.trim() || existing.class,
+      studentType: studentType !== undefined ? studentType : existing.studentType,
+      guardianName: guardianName !== undefined ? (guardianName ? guardianName.trim() : null) : existing.guardianName,
+      guardianPhone: guardianPhone !== undefined ? (guardianPhone ? guardianPhone.trim() : null) : existing.guardianPhone,
+    };
+
     const updated = await prisma.student.update({
       where: { studentId: originalStudentId },
-      data: {
-        studentId: studentId?.trim() || existing.studentId,
-        firstName: firstName?.trim() || existing.firstName,
-        lastName: lastName?.trim() || existing.lastName,
-        class: studentClass?.trim() || existing.class,
-        studentType: studentType !== undefined ? studentType : existing.studentType, // ← ADDED
-        guardianName: guardianName?.trim() ?? existing.guardianName,
-        guardianPhone: guardianPhone?.trim() ?? existing.guardianPhone,
-      } as any,
+      data: updateData,
     });
+
+    revalidateAllPortals(updated.studentId);
+    if (originalStudentId !== updated.studentId) {
+      revalidateAllPortals(originalStudentId);
+    }
 
     return NextResponse.json({
       success: true,
@@ -68,8 +80,9 @@ export async function PUT(req: Request) {
         studentId: updated.studentId,
         firstName: updated.firstName,
         lastName: updated.lastName,
+        gender: updated.gender,
         class: updated.class,
-        studentType: updated.studentType, // ← ADDED to response
+        studentType: updated.studentType,
         guardianName: updated.guardianName,
         guardianPhone: updated.guardianPhone,
       },
@@ -82,6 +95,9 @@ export async function PUT(req: Request) {
         { status: 409 }
       );
     }
-    return NextResponse.json({ error: "Failed to update student" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to update student" },
+      { status: 500 }
+    );
   }
 }
