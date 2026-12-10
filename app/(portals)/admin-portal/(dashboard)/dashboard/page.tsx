@@ -31,6 +31,7 @@ export default async function AdminDashboardPage() {
     }),
     prisma.resultSummary.findMany({
       orderBy: { updatedAt: "desc" },
+      take: 250,
       include: {
         student: {
           select: {
@@ -51,7 +52,7 @@ export default async function AdminDashboardPage() {
     }),
   ]);
 
-  // Active session result completion tracking
+  // Active session result completion tracking (parallelized in 1 stage)
   let activeSessionUploadedCount = 0;
   let uploadedByClassMap: Record<string, number> = {};
   let pendingStudents: {
@@ -61,32 +62,32 @@ export default async function AdminDashboardPage() {
   }[] = [];
 
   if (activeSession) {
-    const activeSummaries = await prisma.resultSummary.findMany({
-      where: { sessionId: activeSession.id },
-      select: {
-        studentId: true,
-        student: { select: { class: true } },
-      },
-    });
+    const [activeSummaries, pending] = await Promise.all([
+      prisma.resultSummary.findMany({
+        where: { sessionId: activeSession.id },
+        select: {
+          studentId: true,
+          student: { select: { class: true } },
+        },
+      }),
+      prisma.student.findMany({
+        where: {
+          resultSummaries: {
+            none: { sessionId: activeSession.id },
+          },
+        },
+        orderBy: [{ class: "asc" }, { lastName: "asc" }],
+        select: { studentId: true, firstName: true, lastName: true, class: true },
+      }),
+    ]);
 
     activeSessionUploadedCount = activeSummaries.length;
-    const uploadedStudentDbIds = new Set<string>();
     uploadedByClassMap = {};
 
     for (const s of activeSummaries) {
-      uploadedStudentDbIds.add(s.studentId);
       const cls = s.student.class;
       uploadedByClassMap[cls] = (uploadedByClassMap[cls] || 0) + 1;
     }
-
-    const pending = await prisma.student.findMany({
-      where:
-        uploadedStudentDbIds.size > 0
-          ? { id: { notIn: Array.from(uploadedStudentDbIds) } }
-          : undefined,
-      orderBy: [{ class: "asc" }, { lastName: "asc" }],
-      select: { studentId: true, firstName: true, lastName: true, class: true },
-    });
 
     pendingStudents = pending.map((p) => ({
       studentId: p.studentId,

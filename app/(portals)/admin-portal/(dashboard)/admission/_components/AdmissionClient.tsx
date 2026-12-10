@@ -1,9 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
-import { AdmissionStats, AdmissionFilters, AdmissionsTable, AdmissionDetailModal } from "./index";
-import { Loader2, Trash2 } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { Trash2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AdmissionStats,
+  AdmissionFilters,
+  AdmissionsTable,
+  AdmissionDetailModal,
+} from "./index";
+import type { AdmissionApplicationRow } from "./AdmissionsTable";
+import { AdmissionsTableSkeleton } from "@/components/portals/skeletons";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -16,18 +24,100 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import toast from "react-hot-toast";
 
-export function AdmissionClient() {
-  const [applications, setApplications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+interface AdmissionStatsData {
+  total: number;
+  admitted: number;
+  pending: number;
+  rejected: number;
+}
+
+interface AdmissionClientProps {
+  initialApplications: AdmissionApplicationRow[];
+  initialPagination: { total: number; totalPages: number };
+  initialStats: AdmissionStatsData;
+}
+
+export function AdmissionClient({
+  initialApplications,
+  initialPagination,
+  initialStats,
+}: AdmissionClientProps) {
+  const router = useRouter();
+  const [applications, setApplications] =
+    useState<AdmissionApplicationRow[]>(initialApplications);
+  const [pagination, setPagination] = useState(initialPagination);
+  const [stats, setStats] = useState<AdmissionStatsData>(initialStats);
+  const [loading, setLoading] = useState(false);
+
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [classFilter, setClassFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const isInitialRender = useRef(true);
+
+  // Sync SSR props on router.refresh()
+  useEffect(() => {
+    setApplications(initialApplications);
+    setPagination(initialPagination);
+    setStats(initialStats);
+  }, [initialApplications, initialPagination, initialStats]);
+
+  // Debounce search input cleanly
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const fetchApplications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: "20",
+        status,
+        class: classFilter,
+        search: debouncedSearch,
+      });
+      const res = await fetch(`/api/admission/applications?${params}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Failed to load applications");
+      const data = await res.json();
+      setApplications(data.applications ?? []);
+      if (data.pagination) setPagination(data.pagination);
+      if (data.stats) setStats(data.stats);
+    } catch {
+      toast.error("Could not refresh applications. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status, classFilter, debouncedSearch]);
+
+  useEffect(() => {
+    if (isInitialRender.current) {
+      isInitialRender.current = false;
+      return;
+    }
+    fetchApplications();
+  }, [fetchApplications]);
+
+  const handleStatusChangeFilter = (value: string) => {
+    setStatus(value);
+    setPage(1);
+  };
+
+  const handleClassChangeFilter = (value: string) => {
+    setClassFilter(value);
+    setPage(1);
+  };
 
   const handleSingleDelete = async (id: string) => {
     try {
@@ -38,13 +128,15 @@ export function AdmissionClient() {
       });
       const data = await res.json();
       if (res.ok) {
-        toast.success(data.message);
-        fetchApplications();
+        toast.success(data.message || "Application deleted");
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
+        await fetchApplications();
+        router.refresh();
       } else {
         toast.error(data.error || "Delete failed");
       }
     } catch {
-      toast.error("Network error");
+      toast.error("Network error while deleting");
     }
   };
 
@@ -59,113 +151,112 @@ export function AdmissionClient() {
       });
       const data = await res.json();
       if (res.ok) {
-        toast.success(data.message);
+        toast.success(data.message || "Selected applications deleted");
         setSelectedIds([]);
-        fetchApplications();
+        await fetchApplications();
+        router.refresh();
       } else {
         toast.error(data.error || "Delete failed");
       }
     } catch {
-      toast.error("Network error");
+      toast.error("Network error while deleting");
     }
   };
 
-  const fetchApplications = useCallback(async () => {
-    setLoading(true);
+  const handleApplicationUpdate = async (
+    id: string,
+    newStatus: string,
+    notes: string
+  ) => {
     try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: "20",
-        status,
-        class: classFilter,
-        search,
-      });
-      const res = await fetch(`/api/admission/applications?${params}`);
-      const data = await res.json();
-      setApplications(data.applications);
-      setPagination(data.pagination);
-    } catch (error) {
-      console.error("Failed to fetch", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, status, classFilter, search]);
-
-  useEffect(() => {
-    fetchApplications();
-  }, [fetchApplications]);
-
-  const handleStatusChange = async (id: string, newStatus: string) => {
-    try {
-      await fetch(`/api/admission/${id}`, {
+      const res = await fetch(`/api/admission/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, notes }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to update application");
+        return;
+      }
+      toast.success("Application updated");
       setSelectedId(null);
-      fetchApplications();
-    } catch (error) {
-      console.error("Update failed", error);
+      await fetchApplications();
+      router.refresh();
+    } catch {
+      toast.error("Network error while updating application");
     }
   };
 
-  const total = pagination.total;
-  const admitted = applications.filter((a) => a.status === "ADMITTED").length;
-  const pending = applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW", "AWAITING_TEST"].includes(a.status)).length;
-  const rejected = applications.filter((a) => a.status === "REJECTED").length;
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="p-6"
-    >
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Admission Management</h1>
-          <p className="text-sm text-primary/60 mt-0.5">
-            Review and manage student applications.
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Admission Management
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review incoming applications, inspect documents, and update
+            admission decisions.
           </p>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={fetchApplications}
+          disabled={loading}
+          className="w-fit gap-1.5"
+        >
+          <RefreshCw
+            className={`size-4 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          Refresh
+        </Button>
       </div>
 
-      {/* Stats */}
-      <AdmissionStats total={total} admitted={admitted} pending={pending} rejected={rejected} />
+      {/* Global DB Stats */}
+      <AdmissionStats
+        total={stats.total}
+        admitted={stats.admitted}
+        pending={stats.pending}
+        rejected={stats.rejected}
+      />
 
       {/* Filters */}
-      <div className="mt-6">
-        <AdmissionFilters
-          search={search}
-          status={status}
-          classFilter={classFilter}
-          onSearchChange={setSearch}
-          onStatusChange={setStatus}
-          onClassChange={setClassFilter}
-        />
-      </div>
+      <AdmissionFilters
+        search={search}
+        status={status}
+        classFilter={classFilter}
+        onSearchChange={setSearch}
+        onStatusChange={handleStatusChangeFilter}
+        onClassChange={handleClassChangeFilter}
+      />
 
       {/* Bulk Delete Bar */}
       {selectedIds.length > 0 && (
-        <div className="mt-4 flex items-center justify-between bg-destructive/10 border border-destructive/30 p-3 rounded-xl">
-          <span className="text-sm text-destructive font-medium">
-            {selectedIds.length} application(s) selected
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3">
+          <span className="text-sm font-medium text-destructive">
+            {selectedIds.length} application
+            {selectedIds.length === 1 ? "" : "s"} selected
           </span>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="sm">
-                <Trash2 />
+              <Button variant="destructive" size="sm" className="gap-1.5">
+                <Trash2 className="size-4" aria-hidden="true" />
                 Delete Selected
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Delete {selectedIds.length} application{selectedIds.length === 1 ? "" : "s"}?
+                  Delete {selectedIds.length} application
+                  {selectedIds.length === 1 ? "" : "s"}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  The selected applications will be permanently deleted. This cannot be undone.
+                  The selected applications will be permanently deleted. This
+                  cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -182,38 +273,39 @@ export function AdmissionClient() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="mt-4">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          <AdmissionsTable
-            applications={applications}
-            selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
-            onView={setSelectedId}
-            onDelete={handleSingleDelete}
-          />
-        )}
-      </div>
+      {/* Table / Shape-matched Skeleton */}
+      {loading ? (
+        <AdmissionsTableSkeleton />
+      ) : (
+        <AdmissionsTable
+          applications={applications}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          onView={setSelectedId}
+          onDelete={handleSingleDelete}
+        />
+      )}
 
       {/* Pagination */}
       {pagination.totalPages > 1 && (
-        <nav aria-label="Applications pagination" className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((p) => (
-            <Button
-              key={p}
-              size="sm"
-              variant={p === page ? "default" : "outline"}
-              aria-current={p === page ? "page" : undefined}
-              onClick={() => setPage(p)}
-              className="min-w-9"
-            >
-              {p}
-            </Button>
-          ))}
+        <nav
+          aria-label="Applications pagination"
+          className="flex flex-wrap items-center justify-center gap-2"
+        >
+          {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map(
+            (p) => (
+              <Button
+                key={p}
+                size="sm"
+                variant={p === page ? "default" : "outline"}
+                aria-current={p === page ? "page" : undefined}
+                onClick={() => setPage(p)}
+                className="min-w-9"
+              >
+                {p}
+              </Button>
+            )
+          )}
         </nav>
       )}
 
@@ -222,9 +314,9 @@ export function AdmissionClient() {
         <AdmissionDetailModal
           applicationId={selectedId}
           onClose={() => setSelectedId(null)}
-          onStatusChange={handleStatusChange}
+          onUpdate={handleApplicationUpdate}
         />
       )}
-    </motion.div>
+    </div>
   );
 }

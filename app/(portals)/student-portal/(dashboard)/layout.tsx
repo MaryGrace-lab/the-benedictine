@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getStudentFromSession } from "@/lib/jwt";
-import { prisma } from "@/lib/prisma";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { PortalShell, type PortalNavItem } from "@/components/portals/PortalShell";
 import InactivityLogout from "@/components/ui/InactivityLogout";
 
@@ -28,20 +27,10 @@ export default async function StudentPortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const sessionStudentId = await getStudentFromSession();
-  if (!sessionStudentId) {
-    redirect("/student-portal/login");
-  }
-
-  const student = await prisma.student.findUnique({
-    where: { studentId: sessionStudentId },
-    select: {
-      firstName: true,
-      lastName: true,
-      class: true,
-      studentId: true,
-    },
-  });
+  const [student, cookieStore] = await Promise.all([
+    getAuthenticatedStudent(),
+    cookies(),
+  ]);
 
   if (!student) {
     redirect("/student-portal/login");
@@ -55,7 +44,7 @@ export default async function StudentPortalLayout({
         portalTitle="Student Portal"
         userName={`${student.firstName} ${student.lastName}`}
         userBadge={`${student.class} · ${student.studentId}`}
-        sidebarState={(await cookies()).get("sidebar_state")?.value}
+        sidebarState={cookieStore.get("sidebar_state")?.value}
         navItems={STUDENT_NAV}
       >
         {children}

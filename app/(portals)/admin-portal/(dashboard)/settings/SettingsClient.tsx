@@ -1,5 +1,4 @@
-"use client";
-
+// Server Component — static layout with nested interactive client leaves
 import React from "react";
 import { Shield, Lock, Palette } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

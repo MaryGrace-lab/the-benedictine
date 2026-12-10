@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getStudentFromSession } from "@/lib/jwt";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { prisma } from "@/lib/prisma";
 import {
   User,
@@ -22,26 +22,8 @@ import { formatTerm, formatStream } from "@/lib/constants";
 export const dynamic = "force-dynamic";
 
 export default async function StudentProfilePage() {
-  const sessionStudentId = await getStudentFromSession();
-  if (!sessionStudentId) {
-    redirect("/student-portal/login");
-  }
-
   const [student, activeSession] = await Promise.all([
-    prisma.student.findUnique({
-      where: { studentId: sessionStudentId },
-      select: {
-        studentId: true,
-        schoolId: true,
-        firstName: true,
-        lastName: true,
-        gender: true,
-        class: true,
-        studentType: true,
-        guardianName: true,
-        guardianPhone: true,
-      },
-    }),
+    getAuthenticatedStudent(),
     prisma.academicSession.findFirst({
       where: { isActive: true },
       select: { year: true, term: true },

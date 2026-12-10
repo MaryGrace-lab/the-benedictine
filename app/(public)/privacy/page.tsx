@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import PrivacyPageClient from './PrivacyPageClient';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | The Benedictine Academy',
+  title: 'Privacy Policy',
   description:
     'Learn how we collect, use, and protect your personal information at The Benedictine Academy.',
 };

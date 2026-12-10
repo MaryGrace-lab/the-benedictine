@@ -3,7 +3,7 @@ import AcademicsClient from './AcademicsClient';
 import { curriculumSections } from './_data/curriculum';
 
 export const metadata: Metadata = {
-  title: 'Academics | The Benedictine Academy',
+  title: 'Academics',
   description:
     'Explore our comprehensive primary and secondary curriculum designed for academic excellence and character formation.',
 };

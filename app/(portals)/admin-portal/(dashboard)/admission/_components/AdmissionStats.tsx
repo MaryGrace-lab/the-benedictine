@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Users, UserCheck, Clock, UserX } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface StatsProps {
   total: number;
@@ -10,32 +10,61 @@ interface StatsProps {
   rejected: number;
 }
 
-export default function AdmissionStats({ total, admitted, pending, rejected }: StatsProps) {
+export default function AdmissionStats({
+  total,
+  admitted,
+  pending,
+  rejected,
+}: StatsProps) {
   const stats = [
-    { label: "Total Applications", value: total, icon: Users },
-    { label: "Admitted", value: admitted, icon: UserCheck },
-    { label: "Pending Review", value: pending, icon: Clock },
-    { label: "Rejected", value: rejected, icon: UserX },
+    {
+      label: "Total Applications",
+      value: total,
+      icon: Users,
+      tint: "bg-primary/10 text-primary",
+    },
+    {
+      label: "Accepted / Admitted",
+      value: admitted,
+      icon: UserCheck,
+      tint: "bg-success/15 text-success",
+    },
+    {
+      label: "In Review",
+      value: pending,
+      icon: Clock,
+      tint: "bg-warning/20 text-warning-foreground dark:text-warning",
+    },
+    {
+      label: "Rejected",
+      value: rejected,
+      icon: UserX,
+      tint: "bg-destructive/15 text-destructive",
+    },
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      {stats.map((stat, i) => {
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {stats.map((stat) => {
         const Icon = stat.icon;
         return (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1, duration: 0.3 }}
-            className="bg-card rounded-2xl p-5 border border-primary/10 shadow-sm hover:shadow-md transition-all duration-300 group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-              <Icon size={20} />
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-            <p className="text-xs text-primary/50 font-medium mt-0.5">{stat.label}</p>
-          </motion.div>
+          <Card key={stat.label} className="py-4">
+            <CardContent className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {stat.label}
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+                  {stat.value}
+                </p>
+              </div>
+              <div
+                className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${stat.tint}`}
+              >
+                <Icon className="size-5" aria-hidden="true" />
+              </div>
+            </CardContent>
+          </Card>
         );
       })}
     </div>

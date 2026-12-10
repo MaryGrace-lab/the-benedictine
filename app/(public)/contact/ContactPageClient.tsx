@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Toaster } from 'react-hot-toast';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { ArrowRight } from 'lucide-react';
 import HeroSection from './_components/HeroSection';
 import ContactInfoCard from './_components/ContactInfoCard';
@@ -15,19 +13,15 @@ import MapEmbed from './_components/MapEmbed';
    ======================================================== */
 function AnimatedHero() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-    >
+    <div>
       <h1 className="text-4xl sm:text-5xl md:text-7xl font-heading font-bold text-white mb-4 md:mb-6 leading-tight">
         Contact <span className="text-brand-gold">Us</span>
       </h1>
       <p className="text-base sm:text-lg md:text-xl text-white/80 max-w-2xl font-sans leading-relaxed">
-        We'd love to hear from you. Whether you have a question about admissions,
+        We&apos;d love to hear from you. Whether you have a question about admissions,
         academics, or just want to say hello, our team is ready to help.
       </p>
-    </motion.div>
+    </div>
   );
 }
 
@@ -95,7 +89,7 @@ function ContactForm() {
   const errorClass = 'text-destructive text-xs mt-1';
 
   return (
-    <div className="bg-card p-6 md:p-12 rounded-2xl md:rounded-3xl shadow-xl shadow-slate-200/50 border border-border">
+    <div className="bg-card p-6 md:p-10 rounded-2xl md:rounded-3xl shadow-card border border-border">
       <h2 className="text-2xl md:text-3xl font-heading font-bold text-foreground mb-2">
         Send a Message
       </h2>
@@ -230,37 +224,23 @@ function ContactForm() {
    ======================================================== */
 export default function ContactPageClient() {
   return (
-    <div className="min-h-screen bg-background font-sans overflow-x-hidden">
-      <Toaster position="top-center" reverseOrder={false} />
-
+    <div className="min-h-screen bg-background font-sans">
       <HeroSection>
         <AnimatedHero />
       </HeroSection>
 
-      <section className="py-12 md:py-20 bg-muted">
+      <section className="py-12 md:py-20 bg-muted/50">
         <div className="content-container">
           <div className="grid lg:grid-cols-2 gap-10 md:gap-16">
-            {/* Form column */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="order-1 lg:order-1"
-            >
+            <div className="order-1 lg:order-1">
               <ContactForm />
-            </motion.div>
+            </div>
 
-            {/* Info column */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="order-2 lg:order-2 space-y-8 md:space-y-12"
-            >
+            <div className="order-2 lg:order-2 space-y-8 md:space-y-10">
               <ContactInfoCard />
               <ContactActions />
               <MapEmbed />
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>

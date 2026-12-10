@@ -1,5 +1,4 @@
-"use client";
-
+// Server Component — pure presentation with zero client hooks
 import React from "react";
 import Link from "next/link";
 import {
@@ -339,7 +338,7 @@ export default function StudentDashboardClient({
               <Link href="/student-portal/settings">
                 <span className="flex items-center gap-2.5">
                   <Settings className="h-4 w-4 text-primary" />
-                  Password &amp; Appearance
+                  Theme &amp; Display Preferences
                 </span>
                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
               </Link>

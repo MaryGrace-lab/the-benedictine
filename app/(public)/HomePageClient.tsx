@@ -3,7 +3,6 @@
 
 import React from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { Toaster } from 'react-hot-toast';
 import dynamic from 'next/dynamic';
 
 // Import all components
@@ -47,9 +46,8 @@ export default function HomePageClient({
   return (
     <>
       <InstallPrompt />
-      <Toaster position="top-center" />
 
-      <div className="flex-1 overflow-x-hidden">
+      <div className="flex-1 overflow-x-clip">
         <AnnouncementBar
           text="Admissions are now open for the 2026/2027 academic year."
           linkText="Details"

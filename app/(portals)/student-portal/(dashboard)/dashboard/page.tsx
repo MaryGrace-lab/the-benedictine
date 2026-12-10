@@ -1,47 +1,30 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getStudentFromSession } from "@/lib/jwt";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { formatTerm } from "@/lib/constants";
 import StudentDashboardClient from "./StudentDashboardClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function StudentDashboardPage() {
-  const sessionStudentId = await getStudentFromSession();
-  if (!sessionStudentId) {
-    redirect("/student-portal/login");
-  }
-
-  const [student, activeSession] = await Promise.all([
-    prisma.student.findUnique({
-      where: { studentId: sessionStudentId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        class: true,
-        studentId: true,
-        schoolId: true,
-        studentType: true,
-      },
-    }),
-    prisma.academicSession.findFirst({
-      where: { isActive: true },
-      select: { id: true, year: true, term: true },
-    }),
-  ]);
-
+  const student = await getAuthenticatedStudent();
   if (!student) {
     redirect("/student-portal/login");
   }
 
-  const resultSummaries = await prisma.resultSummary.findMany({
-    where: { studentId: student.id },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      session: { select: { id: true, year: true, term: true, isActive: true } },
-    },
-  });
+  const [activeSession, resultSummaries] = await Promise.all([
+    prisma.academicSession.findFirst({
+      where: { isActive: true },
+      select: { id: true, year: true, term: true },
+    }),
+    prisma.resultSummary.findMany({
+      where: { studentId: student.id },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        session: { select: { id: true, year: true, term: true, isActive: true } },
+      },
+    }),
+  ]);
 
   // Prefer active session's result, otherwise fall back gracefully to the most recent compiled term
   const activeTermResult = activeSession

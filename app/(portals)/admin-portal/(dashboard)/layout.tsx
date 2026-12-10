@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 const ADMIN_NAV: PortalNavItem[] = [
   { href: "/admin-portal/dashboard", label: "Dashboard", icon: "dashboard", exact: true, group: "Overview" },
-  { href: "/admin-portal/students", label: "Students", icon: "students", exact: true, group: "Students" },
+  { href: "/admin-portal/students", label: "Students", icon: "students", group: "Students" },
   { href: "/admin-portal/students/create", label: "Add Students", icon: "add-student", exact: true, group: "Students" },
   { href: "/admin-portal/results/upload", label: "Upload Results", icon: "upload", exact: true, group: "Results" },
   { href: "/admin-portal/results/bulk-upload", label: "Bulk Results", icon: "bulk-upload", exact: true, group: "Results" },

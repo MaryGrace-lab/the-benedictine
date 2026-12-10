@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 const ContactForm = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,7 +58,7 @@ const ContactForm = () => {
   const errorClass = "text-destructive text-xs mt-1";
 
   return (
-    <div className="bg-card p-6 md:p-12 rounded-2xl md:rounded-3xl shadow-xl shadow-slate-200/50 border border-border">
+    <div className="bg-card p-6 md:p-10 rounded-2xl md:rounded-3xl shadow-card border border-border">
       <h2 className="text-2xl md:text-3xl font-heading font-bold text-foreground mb-2">Send a Message</h2>
       <p className="text-muted-foreground mb-6 md:mb-8 text-sm font-sans">
         Fields marked with <span className="text-destructive font-bold" aria-hidden="true">*</span>

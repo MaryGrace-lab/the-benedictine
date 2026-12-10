@@ -115,80 +115,142 @@ export default function TeacherStudentsClient({
               No students found in your assigned classes.
             </div>
           ) : (
-            <Table ariaLabel="Teacher assigned students">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Active Term Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Stacked Cards */}
+              <div className="space-y-3 md:hidden">
                 {filtered.map((stu) => (
-                  <TableRow key={stu.id}>
-                    <TableCell>
-                      <Link
-                        href={`/teacher-portal/students/${stu.studentId}`}
-                        className="font-semibold text-foreground hover:text-primary transition-colors block"
-                      >
-                        {stu.firstName} {stu.lastName}
-                      </Link>
-                      <span className="text-xs font-mono text-muted-foreground">
-                        {stu.studentId}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge variant="secondary">{stu.class}</Badge>
-                      {stu.studentType && (
-                        <Badge variant="outline" className="ml-1.5 text-[11px]">
-                          {formatStream(stu.studentType)}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                  <div
+                    key={stu.id}
+                    className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/teacher-portal/students/${stu.studentId}`}
+                          className="block truncate font-semibold text-foreground hover:text-primary"
+                        >
+                          {stu.firstName} {stu.lastName}
+                        </Link>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {stu.studentId} · {stu.class}
+                          {stu.studentType ? ` (${formatStream(stu.studentType)})` : ""}
+                        </p>
+                      </div>
                       {stu.hasActiveResult ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Compiled
+                        <Badge variant="success" className="shrink-0 gap-1">
+                          <CheckCircle2 className="size-3" aria-hidden="true" />
                           {stu.activeAverage !== null
-                            ? ` (${formatScore(stu.activeAverage, "%")})`
-                            : ""}
+                            ? formatScore(stu.activeAverage, "%")
+                            : "Compiled"}
                         </Badge>
                       ) : (
                         <Badge
                           variant="outline"
-                          className="gap-1 text-muted-foreground"
+                          className="shrink-0 gap-1 text-muted-foreground"
                         >
-                          <Clock className="h-3 w-3" />
+                          <Clock className="size-3" aria-hidden="true" />
                           Pending
                         </Badge>
                       )}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button asChild size="sm" variant="outline" className="gap-1">
-                          <Link
-                            href={`/teacher-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
-                          >
-                            <Upload className="h-3.5 w-3.5" />
-                            Scores
-                          </Link>
-                        </Button>
-                        <Button asChild size="sm" variant="ghost" className="gap-1">
+                    </div>
+                    <div className="flex justify-end gap-2 border-t border-border/60 pt-2">
+                      <Button asChild size="sm" variant="outline" className="gap-1">
+                        <Link
+                          href={`/teacher-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
+                        >
+                          <Upload className="size-3.5" aria-hidden="true" />
+                          Scores
+                        </Link>
+                      </Button>
+                      <Button asChild size="sm" variant="ghost" className="gap-1">
+                        <Link href={`/teacher-portal/students/${stu.studentId}`}>
+                          <Eye className="size-3.5" aria-hidden="true" />
+                          Profile
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                <Table ariaLabel="Teacher assigned students">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Active Term Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((stu) => (
+                      <TableRow key={stu.id}>
+                        <TableCell>
                           <Link
                             href={`/teacher-portal/students/${stu.studentId}`}
+                            className="font-semibold text-foreground hover:text-primary transition-colors block"
                           >
-                            <Eye className="h-3.5 w-3.5" />
-                            View
+                            {stu.firstName} {stu.lastName}
                           </Link>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            {stu.studentId}
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant="secondary">{stu.class}</Badge>
+                          {stu.studentType && (
+                            <Badge variant="outline" className="ml-1.5 text-[11px]">
+                              {formatStream(stu.studentType)}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {stu.hasActiveResult ? (
+                            <Badge variant="success" className="gap-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Compiled
+                              {stu.activeAverage !== null
+                                ? ` (${formatScore(stu.activeAverage, "%")})`
+                                : ""}
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 text-muted-foreground"
+                            >
+                              <Clock className="h-3 w-3" />
+                              Pending
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button asChild size="sm" variant="outline" className="gap-1">
+                              <Link
+                                href={`/teacher-portal/results/upload?studentId=${encodeURIComponent(stu.studentId)}`}
+                              >
+                                <Upload className="h-3.5 w-3.5" />
+                                Scores
+                              </Link>
+                            </Button>
+                            <Button asChild size="sm" variant="ghost" className="gap-1">
+                              <Link
+                                href={`/teacher-portal/students/${stu.studentId}`}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </Link>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

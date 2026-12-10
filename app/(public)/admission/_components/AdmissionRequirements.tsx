@@ -28,7 +28,7 @@ export default function AdmissionRequirements() {
 
         <div className="mt-12">
           <Tabs defaultValue={classGroups[0].title} className="w-full">
-            <TabsList className="mx-auto mb-8 flex w-fit flex-wrap justify-center gap-1">
+            <TabsList className="mx-auto mb-8 flex h-auto w-fit flex-wrap justify-center gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs">
               {classGroups.map((group) => (
                 <TabsTrigger key={group.title} value={group.title}>
                   {group.title}

@@ -12,8 +12,12 @@ import {
   FileCheck2,
   ShieldAlert,
   RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SingleResultFormSkeleton } from "@/components/portals/skeletons";
 import {
   Card,
   CardContent,
@@ -163,6 +167,7 @@ export function SingleResultEditor({
     "";
 
   const [classFilter, setClassFilter] = useState<string>("ALL");
+  const [studentSearch, setStudentSearch] = useState<string>("");
   const [selectedSessionId, setSelectedSessionId] = useState<string>(defaultSession);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(initialStudentId);
 
@@ -195,9 +200,34 @@ export function SingleResultEditor({
   );
 
   const filteredStudents = React.useMemo(() => {
-    if (classFilter === "ALL") return students;
-    return students.filter((s) => s.class === classFilter);
-  }, [students, classFilter]);
+    const q = studentSearch.trim().toLowerCase();
+    return students.filter((s) => {
+      if (classFilter !== "ALL" && s.class !== classFilter) return false;
+      if (!q) return true;
+      return (
+        `${s.firstName} ${s.lastName}`.toLowerCase().includes(q) ||
+        `${s.lastName} ${s.firstName}`.toLowerCase().includes(q) ||
+        s.studentId.toLowerCase().includes(q)
+      );
+    });
+  }, [students, classFilter, studentSearch]);
+
+  const currentStudentIndex = React.useMemo(
+    () => filteredStudents.findIndex((s) => s.studentId === selectedStudentId),
+    [filteredStudents, selectedStudentId]
+  );
+
+  const goToAdjacentStudent = (delta: -1 | 1) => {
+    if (filteredStudents.length === 0) return;
+    if (currentStudentIndex === -1) {
+      setSelectedStudentId(filteredStudents[0].studentId);
+      return;
+    }
+    const nextIdx = currentStudentIndex + delta;
+    if (nextIdx >= 0 && nextIdx < filteredStudents.length) {
+      setSelectedStudentId(filteredStudents[nextIdx].studentId);
+    }
+  };
 
   const selectedStudent = React.useMemo(
     () => students.find((s) => s.studentId === selectedStudentId) || null,
@@ -563,22 +593,70 @@ export function SingleResultEditor({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Student</Label>
-            <Select
-              value={selectedStudentId}
-              onValueChange={setSelectedStudentId}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Choose student..." />
-              </SelectTrigger>
-              <SelectContent>
-                {filteredStudents.map((stu) => (
-                  <SelectItem key={stu.studentId} value={stu.studentId}>
-                    {stu.lastName}, {stu.firstName} ({stu.class} · {stu.studentId})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="single-result-student-search">
+              Student ({filteredStudents.length})
+            </Label>
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1 min-w-0">
+                <Select
+                  value={selectedStudentId}
+                  onValueChange={setSelectedStudentId}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose student..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredStudents.map((stu) => (
+                      <SelectItem key={stu.studentId} value={stu.studentId}>
+                        {stu.lastName}, {stu.firstName} ({stu.class} · {stu.studentId})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9 shrink-0"
+                title="Previous student"
+                aria-label="Previous student"
+                disabled={currentStudentIndex <= 0}
+                onClick={() => goToAdjacentStudent(-1)}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9 shrink-0"
+                title="Next student"
+                aria-label="Next student"
+                disabled={
+                  filteredStudents.length === 0 ||
+                  (currentStudentIndex !== -1 &&
+                    currentStudentIndex >= filteredStudents.length - 1)
+                }
+                onClick={() => goToAdjacentStudent(1)}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+            <div className="relative pt-1">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-[calc(50%+2px)] size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id="single-result-student-search"
+                type="search"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                placeholder="Quick filter student name or Card ID..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -612,8 +690,15 @@ export function SingleResultEditor({
               size="sm"
               variant="secondary"
               onClick={() => {
-                setSelectedStudentId("");
-                setLastSaved(null);
+                if (
+                  currentStudentIndex >= 0 &&
+                  currentStudentIndex < filteredStudents.length - 1
+                ) {
+                  goToAdjacentStudent(1);
+                } else {
+                  setSelectedStudentId("");
+                  setLastSaved(null);
+                }
               }}
               className="gap-1"
             >
@@ -624,15 +709,8 @@ export function SingleResultEditor({
         </div>
       )}
 
-      {/* ── Loading Indicator ── */}
-      {loadingRecord && (
-        <Card className="py-12">
-          <CardContent className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            Loading student subjects and existing scores...
-          </CardContent>
-        </Card>
-      )}
+      {/* ── Shape-Matched Loading Skeleton ── */}
+      {loadingRecord && <SingleResultFormSkeleton />}
 
       {/* ── Main Editor Form ── */}
       {!loadingRecord && selectedStudent && selectedSessionId && (
@@ -707,7 +785,7 @@ export function SingleResultEditor({
                   Subject Scores ({subjects.length})
                 </CardTitle>
                 <CardDescription>
-                  1st CA (max 20) · 2nd CA (max 20) · Exam (max 60). Blank rows
+                  1st Test (max 20) · 2nd Test (max 20) · Exam (max 60). Blank rows
                   are skipped automatically.
                 </CardDescription>
               </div>
@@ -734,10 +812,10 @@ export function SingleResultEditor({
                     <TableRow>
                       <TableHead>Subject</TableHead>
                       <TableHead className="w-28 text-center">
-                        1st CA (20)
+                        1st Test (20)
                       </TableHead>
                       <TableHead className="w-28 text-center">
-                        2nd CA (20)
+                        2nd Test (20)
                       </TableHead>
                       <TableHead className="w-28 text-center">
                         Exam (60)
@@ -780,7 +858,7 @@ export function SingleResultEditor({
                               }
                               placeholder="—"
                               className="h-9 text-center tabular-nums"
-                              aria-label={`${subject.name} 1st CA`}
+                              aria-label={`${subject.name} 1st Test`}
                             />
                           </TableCell>
                           <TableCell>
@@ -799,7 +877,7 @@ export function SingleResultEditor({
                               }
                               placeholder="—"
                               className="h-9 text-center tabular-nums"
-                              aria-label={`${subject.name} 2nd CA`}
+                              aria-label={`${subject.name} 2nd Test`}
                             />
                           </TableCell>
                           <TableCell>

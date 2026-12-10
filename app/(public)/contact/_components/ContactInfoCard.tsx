@@ -1,37 +1,69 @@
-import React from 'react';
-import { MapPin, Phone, Mail } from 'lucide-react';
-import { contactInfo } from '../_data/contactInfo';
-
-const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  mapPin: MapPin,
-  phone: Phone,
-  mail: Mail,
-};
+import { MapPin, Phone, Mail, Clock } from "lucide-react";
+import { SCHOOL_INFO } from "@/lib/school-info";
 
 export default function ContactInfoCard() {
+  const items = [
+    {
+      label: "Campus Address",
+      value: SCHOOL_INFO.address.full,
+      href: undefined,
+      icon: MapPin,
+    },
+    {
+      label: "Admissions & Office Phone",
+      value: SCHOOL_INFO.phone.display,
+      href: SCHOOL_INFO.phone.href,
+      icon: Phone,
+    },
+    {
+      label: "Official Email",
+      value: SCHOOL_INFO.email.display,
+      href: SCHOOL_INFO.email.href,
+      icon: Mail,
+    },
+    {
+      label: "School Hours",
+      value: `${SCHOOL_INFO.hours[0].days}: ${SCHOOL_INFO.hours[0].time} · ${SCHOOL_INFO.hours[1].days}: ${SCHOOL_INFO.hours[1].time}`,
+      href: undefined,
+      icon: Clock,
+    },
+  ];
+
   return (
     <div>
-      <h2 className="text-2xl md:text-3xl font-heading font-bold text-foreground mb-6 md:mb-10">
+      <h2 className="font-display mb-6 text-3xl font-bold text-foreground md:mb-8">
         Get in Touch
       </h2>
-      <div className="space-y-6 md:space-y-10">
-        {contactInfo.map((item) => {
-          const IconComponent = ICON_MAP[item.iconKey];
+      <div className="space-y-5">
+        {items.map((item) => {
+          const IconComponent = item.icon;
           return (
-            <div key={item.label} className="flex items-start gap-4 md:gap-6 group">
+            <div
+              key={item.label}
+              className="group flex items-start gap-4 rounded-2xl border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40"
+            >
               <div
-                className="shrink-0 p-3 md:p-4 rounded-xl md:rounded-2xl bg-card text-primary shadow-sm border border-border group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-300"
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
                 aria-hidden="true"
               >
-                {IconComponent && <IconComponent className="w-5 h-5" />}
+                <IconComponent className="size-5" />
               </div>
-              <div>
-                <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-foreground mb-1">
+              <div className="min-w-0">
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
                   {item.label}
                 </p>
-                <p className="text-foreground font-heading font-medium text-base md:text-lg leading-relaxed">
-                  {item.value}
-                </p>
+                {item.href ? (
+                  <a
+                    href={item.href}
+                    className="break-all text-base font-semibold text-foreground transition-colors hover:text-primary"
+                  >
+                    {item.value}
+                  </a>
+                ) : (
+                  <p className="text-sm font-medium leading-relaxed text-foreground sm:text-base">
+                    {item.value}
+                  </p>
+                )}
               </div>
             </div>
           );

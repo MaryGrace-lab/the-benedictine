@@ -1,15 +1,34 @@
 // app/api/admission/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminFromSession } from "@/lib/jwt";
 import { sendEmail, statusUpdateEmail } from "@/lib/email";
 
+const ALLOWED_STATUSES = [
+  "DRAFT",
+  "SUBMITTED",
+  "UNDER_REVIEW",
+  "AWAITING_TEST",
+  "TEST_SCHEDULED",
+  "TEST_COMPLETED",
+  "INTERVIEW_SCHEDULED",
+  "ACCEPTED",
+  "REJECTED",
+  "ADMITTED",
+] as const;
+
+const PatchAdmissionSchema = z.object({
+  status: z.enum(ALLOWED_STATUSES).optional(),
+  notes: z.string().max(2000).nullable().optional(),
+});
+
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Require admin authentication
     const adminSession = await getAdminFromSession();
     if (!adminSession || adminSession.role !== "ADMIN") {
       return NextResponse.json(
@@ -31,7 +50,10 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ application });
+    return NextResponse.json(
+      { application },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Fetch error:", error);
     return NextResponse.json(
@@ -46,7 +68,6 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Require admin authentication
     const adminSession = await getAdminFromSession();
     if (!adminSession || adminSession.role !== "ADMIN") {
       return NextResponse.json(
@@ -56,14 +77,20 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const body = await request.json();
-    const { status, notes } = body;
+    const raw = await request.json();
+    const parsed = PatchAdmissionSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid admission update payload" },
+        { status: 400 }
+      );
+    }
 
-    const updateData: any = {};
+    const { status, notes } = parsed.data;
+    const updateData: Record<string, unknown> = {};
 
     if (status) {
       updateData.status = status;
-
       if (status === "UNDER_REVIEW") updateData.reviewedAt = new Date();
       if (["ACCEPTED", "REJECTED", "ADMITTED"].includes(status)) {
         updateData.decisionAt = new Date();
@@ -79,24 +106,34 @@ export async function PATCH(
       data: updateData,
     });
 
+    revalidatePath("/admin-portal/admission");
+
     // Send status update email (fire-and-forget)
     if (status) {
       const messages: Record<string, string> = {
-        UNDER_REVIEW: "Your application is being reviewed by our admission committee.",
-        AWAITING_TEST: "Your child has been shortlisted for the entrance test. Details coming soon.",
-        TEST_SCHEDULED: "The entrance test has been scheduled. Check your email for details.",
-        TEST_COMPLETED: "Your child has completed the test. Results being processed.",
-        INTERVIEW_SCHEDULED: "An interview has been scheduled. Date and time sent to your email.",
-        ACCEPTED: "Congratulations! Your child has been accepted. Admission letter available soon.",
-        ADMITTED: "Welcome to The Benedictine Academy! Your child is now officially admitted.",
-        REJECTED: "Unfortunately, the application was not successful. We wish you the best.",
+        UNDER_REVIEW:
+          "Your application is being reviewed by our admission committee.",
+        AWAITING_TEST:
+          "Your child has been shortlisted for the entrance test. Details coming soon.",
+        TEST_SCHEDULED:
+          "The entrance test has been scheduled. Check your email for details.",
+        TEST_COMPLETED:
+          "Your child has completed the test. Results are being processed.",
+        INTERVIEW_SCHEDULED:
+          "An interview has been scheduled. Date and time sent to your email.",
+        ACCEPTED:
+          "Congratulations! Your child has been accepted. Admission letter available soon.",
+        ADMITTED:
+          "Welcome to The Benedictine Academy! Your child is now officially admitted.",
+        REJECTED:
+          "Unfortunately, the application was not successful. We wish you the best.",
       };
 
-      if (messages[status]) {
+      if (messages[status] && application.registrationNumber) {
         const emailData = statusUpdateEmail({
           parentName: application.fatherName,
           childName: `${application.surname} ${application.firstName}`,
-          registrationNumber: application.registrationNumber!,
+          registrationNumber: application.registrationNumber,
           status,
           message: messages[status],
         });

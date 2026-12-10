@@ -198,7 +198,7 @@ export default function StudentCard({
                   {[
                     { num: "1", txt: <>Visit <strong>thebenedictineacademyportal.com</strong></> },
                     { num: "2", txt: <>Open the <strong>Student Portal</strong></> },
-                    { num: "3", txt: <>Enter your <strong>Card ID</strong> and <strong>Password</strong>.</> },
+                    { num: "3", txt: <>Enter your <strong>Card ID</strong>, <strong>School ID</strong>, and <strong>Password</strong>.</> },
                     { num: "4", txt: <>Enter your <strong>Result PIN</strong> to view report cards.</> },
                     { num: "5", txt: <>Print or download your official PDF result.</> },
                   ].map((step) => (

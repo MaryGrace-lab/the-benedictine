@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getAdminFromSession } from "@/lib/jwt";
 import { z } from "zod";
@@ -26,6 +27,8 @@ export async function POST(req: Request) {
     const result = await prisma.admissionApplication.deleteMany({
       where: { id: { in: ids } },
     });
+
+    revalidatePath("/admin-portal/admission");
 
     return NextResponse.json({
       success: true,

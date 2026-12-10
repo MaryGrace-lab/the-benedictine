@@ -1,16 +1,16 @@
-import React from 'react';
-import { AnimatedHero } from './AboutAnimations';
+import { PageHero } from "@/components/PublicLayout/PageHero";
 
-const HeroSection = () => {
+export default function HeroSection() {
   return (
-    <section className="relative py-24 md:py-32 overflow-hidden">
-      <div className="absolute inset-0 bg-primary/5 -z-10" />
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-[radial-gradient(circle_at_center,var(--primary)_0%,transparent_70%)] opacity-[0.03] -z-10" />
-      <div className="content-container">
-        <AnimatedHero />
-      </div>
-    </section>
+    <PageHero
+      eyebrow="Est. 2017 · Catholic Education Centre"
+      title={
+        <>
+          Excellence in <span className="text-brand-gold">Education</span> &amp;
+          Character
+        </>
+      }
+      description="A legacy of academic brilliance, guided by Catholic faith, discipline, and innovation in Benin City since 2017."
+    />
   );
-};
-
-export default HeroSection;
+}

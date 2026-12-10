@@ -14,8 +14,21 @@ import {
   ArrowUpCircle,
   Loader2,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -129,15 +142,30 @@ export default function ViewStudentsClient({
     });
   }, [students, selectedClass, statusFilter, search]);
 
+  const PAGE_SIZE = 20;
+  const [page, setPage] = useState(1);
+
+  const pageCount = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const paginatedStudents = React.useMemo(
+    () => filteredStudents.slice(pageStart, pageStart + PAGE_SIZE),
+    [filteredStudents, pageStart]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, selectedClass, statusFilter]);
+
   const allVisibleSelected =
-    filteredStudents.length > 0 &&
-    filteredStudents.every((s) => selectedIds.has(s.studentId));
+    paginatedStudents.length > 0 &&
+    paginatedStudents.every((s) => selectedIds.has(s.studentId));
 
   const toggleSelectAll = () => {
     if (allVisibleSelected) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filteredStudents.map((s) => s.studentId)));
+      setSelectedIds(new Set(paginatedStudents.map((s) => s.studentId)));
     }
   };
 
@@ -305,26 +333,48 @@ export default function ViewStudentsClient({
                     ))}
                   </SelectContent>
                 </Select>
-                <Button
-                  size="sm"
-                  onClick={handleBulkPromote}
-                  disabled={promoting}
-                  className="gap-1.5"
-                >
-                  {promoting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <ArrowUpCircle className="h-3.5 w-3.5" />
-                  )}
-                  Promote Selected
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      disabled={promoting}
+                      className="gap-1.5"
+                    >
+                      {promoting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ArrowUpCircle className="h-3.5 w-3.5" />
+                      )}
+                      Promote Selected
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Promote {selectedIds.size} student
+                        {selectedIds.size === 1 ? "" : "s"} to {promoteTargetClass}?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This moves all selected students into{" "}
+                        <strong>{promoteTargetClass}</strong> immediately. Past
+                        term results remain preserved.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleBulkPromote}>
+                        Confirm Promotion
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Students Table */}
+      {/* Students Directory */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base sm:text-lg">
@@ -338,117 +388,255 @@ export default function ViewStudentsClient({
               No students match the current filters.
             </div>
           ) : (
-            <Table ariaLabel="Students list">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">
-                    <Checkbox
-                      checked={allVisibleSelected}
-                      onCheckedChange={toggleSelectAll}
-                      aria-label="Select all visible students"
-                    />
-                  </TableHead>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Active Term Result</TableHead>
-                  <TableHead>Guardian</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredStudents.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedIds.has(student.studentId)}
-                        onCheckedChange={() =>
-                          toggleSelectOne(student.studentId)
-                        }
-                        aria-label={`Select ${student.firstName} ${student.lastName}`}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/admin-portal/students/${student.studentId}`}
-                        className="font-semibold text-foreground hover:text-primary transition-colors block"
-                      >
-                        {student.firstName} {student.lastName}
-                      </Link>
-                      <span className="text-xs font-mono text-muted-foreground">
-                        {student.studentId}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge variant="secondary">{student.class}</Badge>
-                      {student.studentType && (
-                        <Badge variant="outline" className="ml-1.5 text-[11px]">
-                          {formatStream(student.studentType)}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
+            <>
+              {/* Mobile Stacked Cards */}
+              <div className="space-y-3 md:hidden">
+                {paginatedStudents.map((student) => (
+                  <div
+                    key={student.id}
+                    className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Checkbox
+                          checked={selectedIds.has(student.studentId)}
+                          onCheckedChange={() =>
+                            toggleSelectOne(student.studentId)
+                          }
+                          aria-label={`Select ${student.firstName} ${student.lastName}`}
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/admin-portal/students/${student.studentId}`}
+                            className="block truncate font-semibold text-foreground hover:text-primary"
+                          >
+                            {student.firstName} {student.lastName}
+                          </Link>
+                          <p className="font-mono text-xs text-muted-foreground">
+                            {student.studentId} · {student.class}
+                            {student.studentType
+                              ? ` (${formatStream(student.studentType)})`
+                              : ""}
+                          </p>
+                        </div>
+                      </div>
                       {student.hasActiveResult ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Uploaded
+                        <Badge variant="success" className="shrink-0 gap-1">
+                          <CheckCircle2 className="size-3" aria-hidden="true" />
                           {student.activeAverage !== null
-                            ? ` (${formatScore(student.activeAverage, "%")})`
-                            : ""}
+                            ? formatScore(student.activeAverage, "%")
+                            : "Uploaded"}
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="gap-1 text-muted-foreground">
-                          <Clock className="h-3 w-3" />
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 text-muted-foreground"
+                        >
+                          <Clock className="size-3" aria-hidden="true" />
                           Pending
                         </Badge>
                       )}
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      <p className="font-medium text-foreground">
-                        {student.guardianName || "—"}
+                    </div>
+
+                    {student.guardianName && (
+                      <p className="text-xs text-muted-foreground">
+                        Guardian:{" "}
+                        <span className="font-medium text-foreground">
+                          {student.guardianName}
+                        </span>
+                        {student.guardianPhone ? ` · ${student.guardianPhone}` : ""}
                       </p>
-                      {student.guardianPhone && (
-                        <p className="text-muted-foreground">
-                          {student.guardianPhone}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`View ${student.firstName}`}
-                        >
+                    )}
+
+                    <div className="flex items-center justify-end gap-1.5 border-t border-border/60 pt-2">
+                      <Button asChild variant="outline" size="sm" className="gap-1">
+                        <Link href={`/admin-portal/students/${student.studentId}`}>
+                          <Eye className="size-3.5" aria-hidden="true" />
+                          View
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditTarget(student)}
+                        className="gap-1"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${student.firstName}`}
+                        onClick={() => setDeleteTarget(student)}
+                        className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                <Table ariaLabel="Students list">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">
+                        <Checkbox
+                          checked={allVisibleSelected}
+                          onCheckedChange={toggleSelectAll}
+                          aria-label="Select all visible students"
+                        />
+                      </TableHead>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Active Term Result</TableHead>
+                      <TableHead>Guardian</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedStudents.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedIds.has(student.studentId)}
+                            onCheckedChange={() =>
+                              toggleSelectOne(student.studentId)
+                            }
+                            aria-label={`Select ${student.firstName} ${student.lastName}`}
+                          />
+                        </TableCell>
+                        <TableCell>
                           <Link
                             href={`/admin-portal/students/${student.studentId}`}
+                            className="font-semibold text-foreground hover:text-primary transition-colors block"
                           >
-                            <Eye className="h-4 w-4" />
+                            {student.firstName} {student.lastName}
                           </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Edit ${student.firstName}`}
-                          onClick={() => setEditTarget(student)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Delete ${student.firstName}`}
-                          onClick={() => setDeleteTarget(student)}
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            {student.studentId}
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant="secondary">{student.class}</Badge>
+                          {student.studentType && (
+                            <Badge
+                              variant="outline"
+                              className="ml-1.5 text-[11px]"
+                            >
+                              {formatStream(student.studentType)}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {student.hasActiveResult ? (
+                            <Badge variant="success" className="gap-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Uploaded
+                              {student.activeAverage !== null
+                                ? ` (${formatScore(student.activeAverage, "%")})`
+                                : ""}
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 text-muted-foreground"
+                            >
+                              <Clock className="h-3 w-3" />
+                              Pending
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <p className="font-medium text-foreground">
+                            {student.guardianName || "—"}
+                          </p>
+                          {student.guardianPhone && (
+                            <p className="text-muted-foreground">
+                              {student.guardianPhone}
+                            </p>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`View ${student.firstName}`}
+                            >
+                              <Link
+                                href={`/admin-portal/students/${student.studentId}`}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Edit ${student.firstName}`}
+                              onClick={() => setEditTarget(student)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete ${student.firstName}`}
+                              onClick={() => setDeleteTarget(student)}
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Pagination */}
+              {filteredStudents.length > PAGE_SIZE && (
+                <nav
+                  aria-label="Students directory pagination"
+                  className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row"
+                >
+                  <p className="text-xs text-muted-foreground" aria-live="polite">
+                    Showing {pageStart + 1}–
+                    {pageStart + paginatedStudents.length} of{" "}
+                    {filteredStudents.length}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                      Previous
+                    </Button>
+                    <span className="text-xs font-medium tabular-nums text-foreground">
+                      Page {safePage} of {pageCount}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                      disabled={safePage >= pageCount}
+                    >
+                      Next
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </nav>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

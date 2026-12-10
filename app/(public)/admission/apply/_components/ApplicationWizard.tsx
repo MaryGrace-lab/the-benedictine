@@ -105,6 +105,18 @@ export default function ApplicationWizard() {
   };
 
   const handleNext = () => {
+    setError("");
+    if (currentStep === 5) {
+      if (!formData.documents.birthCertificate || !formData.documents.passportPhoto) {
+        setError(
+          "Please upload both the Birth Certificate and Passport Photograph before proceeding to review."
+        );
+        return;
+      }
+      nextStep();
+      return;
+    }
+
     const stepSchema = steps.find((s) => s.number === currentStep)?.schema;
     if (!stepSchema) {
       nextStep();
