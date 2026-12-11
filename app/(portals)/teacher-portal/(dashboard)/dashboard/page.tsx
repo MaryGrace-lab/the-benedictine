@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedTeacher } from "@/lib/teacher-auth";
+import {
+  getAuthenticatedTeacher,
+  isSubjectValidForStudent,
+} from "@/lib/teacher-auth";
 import {
   Users,
   BookOpen,
@@ -33,7 +36,7 @@ export default async function TeacherDashboardPage() {
     redirect("/teacher-portal/login");
   }
 
-  const [activeSession, students] = await Promise.all([
+  const [activeSession, rawStudents] = await Promise.all([
     prisma.academicSession.findFirst({
       where: { isActive: true },
       select: { id: true, year: true, term: true },
@@ -48,37 +51,96 @@ export default async function TeacherDashboardPage() {
             firstName: true,
             lastName: true,
             class: true,
+            studentType: true,
           },
         })
       : Promise.resolve([]),
   ]);
 
+  // Filter non-homeroom SSS 2/3 students to those eligible for at least one of this teacher's subjects
+  const students = rawStudents.filter((s) => {
+    if (teacher.homeroomClass === s.class) return true;
+    if (!teacher.hasExplicitSubjectAssignments) return true;
+    const classAssigns = teacher.assignments.filter((a) => a.className === s.class);
+    return classAssigns.some((a) =>
+      isSubjectValidForStudent(
+        { level: a.subjectLevel, stream: a.subjectStream },
+        s.class,
+        s.studentType
+      )
+    );
+  });
+
   const studentDbIds = students.map((s) => s.id);
-  const uploadedSummaries =
+  const assignedSubjectIds = Array.from(
+    new Set(teacher.assignments.map((a) => a.subjectId))
+  );
+
+  const [uploadedSummaries, teacherScopedResults] =
     activeSession && studentDbIds.length > 0
-      ? await prisma.resultSummary.findMany({
-          where: {
-            sessionId: activeSession.id,
-            studentId: { in: studentDbIds },
-          },
-          orderBy: { updatedAt: "desc" },
-          include: {
-            student: {
-              select: {
-                studentId: true,
-                firstName: true,
-                lastName: true,
-                class: true,
+      ? await Promise.all([
+          prisma.resultSummary.findMany({
+            where: {
+              sessionId: activeSession.id,
+              studentId: { in: studentDbIds },
+            },
+            orderBy: { updatedAt: "desc" },
+            include: {
+              student: {
+                select: {
+                  studentId: true,
+                  firstName: true,
+                  lastName: true,
+                  class: true,
+                },
               },
             },
-          },
-        })
-      : [];
+          }),
+          teacher.hasExplicitSubjectAssignments && assignedSubjectIds.length > 0
+            ? prisma.result.findMany({
+                where: {
+                  sessionId: activeSession.id,
+                  studentId: { in: studentDbIds },
+                  subjectId: { in: assignedSubjectIds },
+                },
+                select: { studentId: true, subjectId: true },
+              })
+            : Promise.resolve([]),
+        ])
+      : [[], []];
 
+  // For Subject Teachers with explicit assignments, track students who have at least one score
+  // in THIS teacher's assigned subjects for that class (not just any other teacher's upload)
+  const studentRecordedSubjects = new Map<string, Set<string>>();
+  for (const r of teacherScopedResults) {
+    const set = studentRecordedSubjects.get(r.studentId) ?? new Set<string>();
+    set.add(r.subjectId);
+    studentRecordedSubjects.set(r.studentId, set);
+  }
+
+  const summaryStudentSet = new Set(uploadedSummaries.map((s) => s.studentId));
+
+  const isStudentUploadedForTeacher = (s: (typeof students)[number]): boolean => {
+    if (!teacher.hasExplicitSubjectAssignments) {
+      return summaryStudentSet.has(s.id);
+    }
+    const classAssigns = teacher.assignments.filter((a) => a.className === s.class);
+    if (classAssigns.length === 0) {
+      // Homeroom-only class for this teacher
+      return summaryStudentSet.has(s.id);
+    }
+    const recorded = studentRecordedSubjects.get(s.id);
+    if (!recorded || recorded.size === 0) return false;
+    return classAssigns.some((a) => recorded.has(a.subjectId));
+  };
+
+  let uploadedCount = 0;
   const uploadedByClass: Record<string, number> = {};
-  for (const s of uploadedSummaries) {
-    uploadedByClass[s.student.class] =
-      (uploadedByClass[s.student.class] || 0) + 1;
+  for (const s of students) {
+    if (isStudentUploadedForTeacher(s)) {
+      uploadedCount++;
+      uploadedByClass[s.class] = (uploadedByClass[s.class] || 0) + 1;
+    }
   }
 
   const classProgress = teacher.assignedClasses.map((cls) => {
@@ -93,9 +155,7 @@ export default async function TeacherDashboardPage() {
   });
 
   const overallPct =
-    students.length > 0
-      ? Math.round((uploadedSummaries.length / students.length) * 100)
-      : 0;
+    students.length > 0 ? Math.round((uploadedCount / students.length) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -154,10 +214,10 @@ export default async function TeacherDashboardPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium uppercase text-muted-foreground">
-                  Active Term Progress
+                  My Active Term Progress
                 </p>
                 <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
-                  {uploadedSummaries.length}
+                  {uploadedCount}
                   <span className="text-sm font-medium text-muted-foreground">
                     {" "}
                     / {students.length}
@@ -277,7 +337,9 @@ export default async function TeacherDashboardPage() {
           <CardHeader>
             <CardTitle className="text-base">Class Upload Progress</CardTitle>
             <CardDescription>
-              Students with compiled results in the active session
+              {teacher.hasExplicitSubjectAssignments
+                ? "Eligible students with your assigned subject scores uploaded this term"
+                : "Students with compiled results in the active session"}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -344,8 +406,18 @@ export default async function TeacherDashboardPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="success">
-                      Avg: {formatScore(item.percentageAvg, "%")}
+                    <Badge
+                      variant={
+                        (item.totalCumulative ?? 0) > 0 &&
+                        item.percentageAvg !== null
+                          ? "success"
+                          : "secondary"
+                      }
+                    >
+                      {(item.totalCumulative ?? 0) > 0 &&
+                      item.percentageAvg !== null
+                        ? `Avg: ${formatScore(item.percentageAvg, "%")}`
+                        : "In Progress"}
                     </Badge>
                     <Button asChild size="sm" variant="ghost">
                       <Link

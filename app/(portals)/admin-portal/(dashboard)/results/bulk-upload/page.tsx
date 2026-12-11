@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
-import { SCHOOL_CLASSES } from "@/lib/constants";
+import { SCHOOL_CLASSES, GRADUATED_CLASS } from "@/lib/constants";
 import { BulkResultUploader } from "@/components/portals/BulkResultUploader";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,7 @@ export default async function AdminBulkUploadPage() {
 
   const [students, sessions] = await Promise.all([
     prisma.student.findMany({
+      where: { class: { not: GRADUATED_CLASS } },
       orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
       select: {
         studentId: true,

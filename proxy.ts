@@ -138,13 +138,13 @@ function applySecurityHeaders(
   return response;
 }
 
-// Auth routes that should be rate-limited (login, PIN verification, password change)
-// Logout & consume-unlock are intentionally excluded so shared school IPs never self-DoS
+// Auth routes that should be rate-limited per IP (login, password change)
+// Logout & verify-pin are excluded from strict IP-only limits so shared school NAT/Wi-Fi
+// networks never self-DoS; verify-pin enforces dedicated per-student rate limiting instead.
 const RATE_LIMITED_AUTH_ROUTES = [
   "/api/auth/admin-login",
   "/api/auth/teacher-login",
   "/api/auth/student-login",
-  "/api/auth/verify-pin",
   "/api/auth/change-password",
 ];
 
@@ -176,7 +176,7 @@ export async function proxy(request: NextRequest) {
 
     if (!payload) {
       const loginUrl = new URL("/admin-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
+      loginUrl.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
       const response = NextResponse.redirect(loginUrl);
       if (token) response.cookies.delete("admin-token");
       return applySecurityHeaders(response);
@@ -194,7 +194,7 @@ export async function proxy(request: NextRequest) {
 
     if (!payload) {
       const loginUrl = new URL("/teacher-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
+      loginUrl.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
       const response = NextResponse.redirect(loginUrl);
       if (token) response.cookies.delete("teacher-token");
       return applySecurityHeaders(response);
@@ -212,7 +212,7 @@ export async function proxy(request: NextRequest) {
 
     if (!payload) {
       const loginUrl = new URL("/student-portal/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
+      loginUrl.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
       const response = NextResponse.redirect(loginUrl);
       if (token) response.cookies.delete("student-token");
       return applySecurityHeaders(response);
@@ -305,7 +305,7 @@ export async function proxy(request: NextRequest) {
       return applySecurityHeaders(NextResponse.next());
     }
 
-    // ── PUBLIC ENDPOINTS ──
+    // ── PUBLIC ENDPOINTS (exact path matching to prevent subpath bypass) ──
     const publicEndpoints = [
       "/api/contact",
       "/api/admission/submit",
@@ -314,16 +314,22 @@ export async function proxy(request: NextRequest) {
       "/api/chat",
     ];
 
-    if (publicEndpoints.some((endpoint) => pathname.startsWith(endpoint))) {
-      if (request.method === "POST" && publicRatelimit) {
+    if (publicEndpoints.includes(pathname)) {
+      const isPublicTrackingLookup =
+        pathname === "/api/admission/applications" &&
+        request.method === "GET" &&
+        (request.nextUrl.searchParams.has("registrationNumber") ||
+          request.nextUrl.searchParams.has("email"));
+
+      if ((request.method === "POST" || isPublicTrackingLookup) && publicRatelimit) {
         try {
           const { success, reset } = await publicRatelimit.limit(
-            `${pathname}:${ip}`
+            `${pathname}:${request.method}:${ip}`
           );
           if (!success) {
             return applySecurityHeaders(
               NextResponse.json(
-                { error: "Too many submissions. Please try again later." },
+                { error: "Too many requests. Please try again later." },
                 {
                   status: 429,
                   headers: {
@@ -360,24 +366,27 @@ export async function proxy(request: NextRequest) {
       );
     }
 
-    // Admin-only endpoints
+    // Admin-only endpoints (all non-public /api/admission/* routes are Admin-only)
     const adminOnlyPaths = [
       "/api/teachers",
       "/api/sessions",
+      "/api/subjects",
       "/api/students/create",
       "/api/students/bulk-create",
       "/api/students/delete",
       "/api/students/edit",
       "/api/students/password",
       "/api/students/promote",
-      "/api/admission/view-file",
-      "/api/admission/delete",
-      "/api/admission/letter",
+      "/api/admission/",
     ];
 
     if (adminOnlyPaths.some((path) => pathname.startsWith(path))) {
-      // Allow GET /api/sessions for teachers as well (to pick active session)
-      if (pathname === "/api/sessions" && request.method === "GET") {
+      // Allow GET /api/sessions and GET /api/subjects for teachers as well
+      const teacherAllowedRead =
+        request.method === "GET" &&
+        (pathname === "/api/sessions" || pathname === "/api/subjects");
+
+      if (teacherAllowedRead) {
         if (!adminPayload && !teacherPayload) {
           return applySecurityHeaders(
             NextResponse.json(

@@ -24,7 +24,8 @@ export default async function TeacherBulkUploadPage() {
         })
       : Promise.resolve([]),
     prisma.academicSession.findMany({
-      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+      where: { isActive: true },
+      orderBy: [{ createdAt: "desc" }],
       select: { id: true, year: true, term: true, isActive: true },
     }),
   ]);

@@ -28,6 +28,7 @@ export default async function AdminStudentsPage({
     select: {
       id: true,
       studentId: true,
+      schoolId: true,
       firstName: true,
       lastName: true,
       gender: true,
@@ -40,7 +41,7 @@ export default async function AdminStudentsPage({
         ? {
             resultSummaries: {
               where: { sessionId: activeSession.id },
-              select: { percentageAvg: true },
+              select: { percentageAvg: true, totalCumulative: true },
               take: 1,
             },
           }
@@ -51,11 +52,20 @@ export default async function AdminStudentsPage({
   const formatted = students.map((s) => {
     const summaries =
       "resultSummaries" in s && Array.isArray(s.resultSummaries)
-        ? (s.resultSummaries as { percentageAvg: number | null }[])
+        ? (s.resultSummaries as {
+            percentageAvg: number | null;
+            totalCumulative: number | null;
+          }[])
         : [];
+    const activeSum = summaries[0];
+    const hasCompletedAvg =
+      activeSum &&
+      (activeSum.totalCumulative ?? 0) > 0 &&
+      activeSum.percentageAvg !== null;
     return {
       id: s.id,
       studentId: s.studentId,
+      schoolId: s.schoolId,
       firstName: s.firstName,
       lastName: s.lastName,
       gender: s.gender,
@@ -65,7 +75,7 @@ export default async function AdminStudentsPage({
       guardianPhone: s.guardianPhone,
       createdAt: s.createdAt.toISOString(),
       hasActiveResult: summaries.length > 0,
-      activeAverage: summaries[0]?.percentageAvg ?? null,
+      activeAverage: hasCompletedAvg ? activeSum.percentageAvg : null,
     };
   });
 

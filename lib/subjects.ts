@@ -102,43 +102,67 @@ export function isSss1Class(className: string | null | undefined): boolean {
 }
 
 /**
- * Narrows a subject list to the current catalogue. If none of the subjects
- * match (the database has not been synced yet), the list is returned as-is so
- * uploads keep working until `npm run db:sync-subjects` has been run.
+ * Filters a subject list to active subjects (`isActive !== false`).
+ * Admin-managed subjects live in the database; this helper no longer rejects
+ * custom subjects added through the Admin Portal.
  */
 export function preferCatalogueSubjects<
-  T extends { name: string; level: string; stream: string | null },
+  T extends { name: string; level: string; stream: string | null; isActive?: boolean },
 >(subjects: T[]): T[] {
-  const current = subjects.filter((s) => isCatalogueSubject(s));
-  return current.length > 0 ? current : subjects;
+  return subjects.filter((s) => s.isActive !== false);
 }
 
 /**
- * Prisma `where` for the subjects a student in `className` (with optional SSS
- * 2/3 `stream`) may take. Pair with {@link selectSubjectsForClass}.
+ * Prisma `where` for the active subjects a student in `className` (with optional
+ * SSS 2/3 `stream`) may take. Pair with {@link selectSubjectsForClass}.
  */
 export function subjectWhereForClass(
   className: string,
-  stream?: string | null
+  stream?: string | null,
+  options?: { includeInactive?: boolean }
 ): Record<string, unknown> {
-  const isSSS = className.toUpperCase().startsWith("SS");
-  if (!isSSS) return { level: "JSS" };
-  if (isSss1Class(className)) return { level: "SSS" };
-  if (stream) return { level: "SSS", OR: [{ stream }, { stream: "ALL" }] };
-  return { level: "SSS", NOT: { stream: SSS1_STREAM } };
+  const activeFilter = options?.includeInactive ? {} : { isActive: true };
+  const isSSS = className.trim().toUpperCase().startsWith("SS");
+  if (!isSSS) return { level: "JSS", ...activeFilter };
+  if (isSss1Class(className)) return { level: "SSS", ...activeFilter };
+  if (stream) {
+    return {
+      level: "SSS",
+      ...activeFilter,
+      OR: [{ stream }, { stream: "ALL" }],
+    };
+  }
+  return {
+    level: "SSS",
+    ...activeFilter,
+    NOT: { stream: SSS1_STREAM },
+  };
 }
 
 /**
  * Post-filters subjects fetched with {@link subjectWhereForClass}:
- * SSS 1 gets only the SSS 1 catalogue (once synced); every other class gets
- * the current catalogue, falling back to the raw list before the sync.
+ * - Excludes archived subjects (`isActive === false`)
+ * - SSS 1 gets only `stream === "SSS1"` subjects (falling back if unseeded)
+ * - Every other class excludes `SSS1` subjects and returns all active DB subjects
  */
 export function selectSubjectsForClass<
-  T extends { name: string; level: string; stream: string | null },
+  T extends { name: string; level: string; stream: string | null; isActive?: boolean },
 >(subjects: T[], className: string | null | undefined): T[] {
+  const active = subjects.filter((s) => s.isActive !== false);
   if (isSss1Class(className)) {
-    const sss1 = subjects.filter((s) => s.stream === SSS1_STREAM);
-    return sss1.length > 0 ? sss1 : subjects;
+    const sss1 = active.filter((s) => s.stream === SSS1_STREAM);
+    return sss1.length > 0 ? sss1 : active;
   }
-  return preferCatalogueSubjects(subjects.filter((s) => s.stream !== SSS1_STREAM));
+  return active.filter((s) => s.stream !== SSS1_STREAM);
+}
+
+/** Human-readable group badge for a subject's (level, stream) pair */
+export function formatSubjectScope(level: string, stream: string | null): string {
+  if (level === "JSS") return "JSS 1–3";
+  if (stream === SSS1_STREAM) return "SSS 1";
+  if (stream === "ALL") return "SSS 2–3 · Shared";
+  if (stream === "SCIENCE") return "SSS 2–3 · Science";
+  if (stream === "ART") return "SSS 2–3 · Art";
+  if (stream === "COMMERCIAL") return "SSS 2–3 · Commercial";
+  return `${level}${stream ? ` · ${stream}` : ""}`;
 }

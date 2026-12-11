@@ -49,6 +49,18 @@ function hasValidMagicBytes(bytes: Uint8Array, mimeType: string): boolean {
       bytes[11] === 0x50
     );
   }
+  // DOCX (ZIP archive): 50 4B 03 04
+  if (
+    mimeType ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    return (
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      bytes[2] === 0x03 &&
+      bytes[3] === 0x04
+    );
+  }
   return false;
 }
 

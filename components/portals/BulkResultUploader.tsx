@@ -103,11 +103,17 @@ interface Props {
   homeroomClass?: string | null;
 }
 
-function parseOptionalNumber(val: string): number | null {
+function parseStrictOptionalNumber(val: string): {
+  value: number | null;
+  invalid: boolean;
+} {
   const trimmed = val.trim();
-  if (trimmed === "") return null;
+  if (trimmed === "") return { value: null, invalid: false };
   const num = Number(trimmed);
-  return Number.isNaN(num) ? null : num;
+  if (Number.isNaN(num) || !Number.isFinite(num)) {
+    return { value: null, invalid: true };
+  }
+  return { value: num, invalid: false };
 }
 
 export function BulkResultUploader({
@@ -132,6 +138,8 @@ export function BulkResultUploader({
 
   // Matrix scores keyed by `${studentId}::${subjectId}`
   const [matrix, setMatrix] = useState<Record<string, CellScore>>({});
+  // Track cells that had a saved DB record when loaded so blanking them deletes cleanly
+  const [loadedCellKeys, setLoadedCellKeys] = useState<Set<string>>(new Set());
 
   // Optional shared batch metadata (Homeroom / Admin)
   const [batchNoInClass, setBatchNoInClass] = useState("");
@@ -243,6 +251,7 @@ export function BulkResultUploader({
         );
 
         const nextMatrix: Record<string, CellScore> = {};
+        const nextLoadedKeys = new Set<string>();
         const scoresByStudent = preloadData.scoresByStudent || {};
         for (const [cardId, subjScores] of Object.entries(scoresByStudent)) {
           for (const [subjId, sc] of Object.entries(
@@ -251,15 +260,27 @@ export function BulkResultUploader({
               { firstTest: number | null; secondTest: number | null; exam: number | null }
             >
           )) {
-            nextMatrix[`${cardId}::${subjId}`] = {
+            const cellKey = `${cardId}::${subjId}`;
+            nextMatrix[cellKey] = {
               firstTest: sc.firstTest != null ? String(sc.firstTest) : "",
               secondTest: sc.secondTest != null ? String(sc.secondTest) : "",
               exam: sc.exam != null ? String(sc.exam) : "",
             };
+            if (sc.firstTest != null || sc.secondTest != null || sc.exam != null) {
+              nextLoadedKeys.add(cellKey);
+            }
           }
         }
         setMatrix(nextMatrix);
-        setBatchNoInClass(String(classStudents.length || ""));
+        setLoadedCellKeys(nextLoadedKeys);
+        // Reset shared class metadata so values never bleed across classes/sessions
+        setBatchNoInClass("");
+        setBatchEvaluation("NONE");
+        setBatchClassComment("");
+        setBatchSchoolOpened("");
+        setBatchNextTermBegins("");
+        setBatchNextTermFees("");
+        setBatchHeadComment("");
       } catch {
         if (!cancelled) toast.error("Failed to load class subjects and scores");
       } finally {
@@ -271,7 +292,13 @@ export function BulkResultUploader({
     return () => {
       cancelled = true;
     };
-  }, [selectedClass, selectedSessionId, role, classStudents.length]);
+  }, [selectedClass, selectedSessionId, role]);
+
+  // Clear stale CSV preview whenever the target subject changes
+  useEffect(() => {
+    setImportedPreview([]);
+    setSheetFileName("");
+  }, [selectedSubjectId]);
 
   const updateMatrixCell = (
     studentId: string,
@@ -302,16 +329,9 @@ export function BulkResultUploader({
         meta.classTeacherComment = batchClassComment.trim();
       }
       if (batchSchoolOpened.trim()) {
+        // Send ONLY schoolOpened so each student's existing schoolPresent & other attendance fields are preserved
         meta.attendance = {
           schoolOpened: Number(batchSchoolOpened),
-          schoolPresent: null,
-          sportOpened: null,
-          sportPresent: null,
-          othersOpened: null,
-          othersPresent: null,
-          organizedActivitiesOpened: null,
-          organizedActivitiesPresent: null,
-          remark: null,
         };
       }
     }
@@ -342,17 +362,47 @@ export function BulkResultUploader({
         firstTest: number | null;
         secondTest: number | null;
         exam: number | null;
+        clear?: boolean;
       }[];
     }[] = [];
 
     for (const stu of eligibleStudents) {
-      const cell = matrix[`${stu.studentId}::${selectedSubjectId}`];
-      if (!cell) continue;
-      const t1 = parseOptionalNumber(cell.firstTest);
-      const t2 = parseOptionalNumber(cell.secondTest);
-      const ex = parseOptionalNumber(cell.exam);
+      const cellKey = `${stu.studentId}::${selectedSubjectId}`;
+      const cell = matrix[cellKey];
+      const wasLoaded = loadedCellKeys.has(cellKey);
+      if (!cell && !wasLoaded) continue;
 
-      if (t1 === null && t2 === null && ex === null) continue;
+      const t1Parsed = parseStrictOptionalNumber(cell?.firstTest ?? "");
+      const t2Parsed = parseStrictOptionalNumber(cell?.secondTest ?? "");
+      const exParsed = parseStrictOptionalNumber(cell?.exam ?? "");
+
+      if (t1Parsed.invalid || t2Parsed.invalid || exParsed.invalid) {
+        toast.error(
+          `Invalid numeric score for ${stu.firstName} ${stu.lastName}.`
+        );
+        return;
+      }
+
+      const t1 = t1Parsed.value;
+      const t2 = t2Parsed.value;
+      const ex = exParsed.value;
+
+      if (t1 === null && t2 === null && ex === null) {
+        if (!wasLoaded) continue;
+        payloadResults.push({
+          studentId: stu.studentId,
+          scores: [
+            {
+              subjectId: selectedSubjectId,
+              firstTest: null,
+              secondTest: null,
+              exam: null,
+              clear: true,
+            },
+          ],
+        });
+        continue;
+      }
 
       if (
         (t1 !== null && (t1 < 0 || t1 > 20)) ||
@@ -475,9 +525,12 @@ export function BulkResultUploader({
         const rawT2 = getCellByAliases(raw, ["2nd Test (20)", "2nd Test", "2nd CA (20)", "2nd CA", "secondTest", "Test 2"]);
         const rawEx = getCellByAliases(raw, ["Exam (60)", "Exam", "exam"]);
 
-        const t1 = parseOptionalNumber(rawT1);
-        const t2 = parseOptionalNumber(rawT2);
-        const ex = parseOptionalNumber(rawEx);
+        const t1Parsed = parseStrictOptionalNumber(rawT1);
+        const t2Parsed = parseStrictOptionalNumber(rawT2);
+        const exParsed = parseStrictOptionalNumber(rawEx);
+        const t1 = t1Parsed.value;
+        const t2 = t2Parsed.value;
+        const ex = exParsed.value;
 
         const stu = eligibleMap.get(cardId.toLowerCase());
         let error: string | undefined;
@@ -485,6 +538,9 @@ export function BulkResultUploader({
         if (!cardId) error = "Missing Card ID";
         else if (!stu)
           error = `Student not in ${selectedClass}${activeSubject?.stream && activeSubject.stream !== "ALL" && activeSubject.stream !== SSS1_STREAM ? ` (${activeSubject.stream})` : ""}`;
+        else if (t1Parsed.invalid) error = `Invalid 1st Test value ("${rawT1}")`;
+        else if (t2Parsed.invalid) error = `Invalid 2nd Test value ("${rawT2}")`;
+        else if (exParsed.invalid) error = `Invalid Exam value ("${rawEx}")`;
         else if (t1 !== null && (t1 < 0 || t1 > 20)) error = "1st Test must be 0–20";
         else if (t2 !== null && (t2 < 0 || t2 > 20)) error = "2nd Test must be 0–20";
         else if (ex !== null && (ex < 0 || ex > 60)) error = "Exam must be 0–60";
@@ -721,9 +777,10 @@ export function BulkResultUploader({
                   <Input
                     type="number"
                     min={0}
+                    step={1}
                     value={batchNoInClass}
                     onChange={(e) => setBatchNoInClass(e.target.value)}
-                    placeholder="e.g. 30"
+                    placeholder={`Leave blank (current: ${classStudents.length})`}
                   />
                 </div>
                 <div className="space-y-1">
@@ -731,9 +788,10 @@ export function BulkResultUploader({
                   <Input
                     type="number"
                     min={0}
+                    step={1}
                     value={batchSchoolOpened}
                     onChange={(e) => setBatchSchoolOpened(e.target.value)}
-                    placeholder="e.g. 65"
+                    placeholder="Leave blank to keep existing"
                   />
                 </div>
                 <div className="space-y-1">
@@ -910,9 +968,9 @@ export function BulkResultUploader({
                         const cell = matrix[
                           `${stu.studentId}::${selectedSubjectId}`
                         ] || { firstTest: "", secondTest: "", exam: "" };
-                        const t1 = parseOptionalNumber(cell.firstTest);
-                        const t2 = parseOptionalNumber(cell.secondTest);
-                        const ex = parseOptionalNumber(cell.exam);
+                        const t1 = parseStrictOptionalNumber(cell.firstTest).value;
+                        const t2 = parseStrictOptionalNumber(cell.secondTest).value;
+                        const ex = parseStrictOptionalNumber(cell.exam).value;
                         const calc = calculateSubjectResult(t1, t2, ex);
                         const invalid =
                           (t1 !== null && (t1 < 0 || t1 > 20)) ||

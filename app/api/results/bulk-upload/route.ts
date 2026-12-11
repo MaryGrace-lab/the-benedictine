@@ -1,14 +1,15 @@
 // app/api/results/bulk-upload/route.ts
 // Bulk Result Upload API — Admin & Teacher
-// GET: preloads existing scores for a class + session so edits never wipe prior entries
-// POST: validates class/subject scoping per teacher, skips blank rows, recomputes full summaries,
-//       persists role-allowed behaviour/attendance/summary fields, and revalidates all portals.
+// GET:  preloads existing scores for a class + session (scoped to teacher's allowed subjects)
+// POST: validates class/subject scoping & active session lock for teachers, supports clearing
+//       previously saved scores, preserves existing per-student attendance/behaviour fields on
+//       partial shared updates, recomputes summaries with class snapshots, and revalidates.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { calculateSubjectResult, calculateResultSummary } from "@/lib/grading";
-import { calculateSocialBehaviourScore } from "@/lib/rating";
+import { calculateSocialBehaviourScore, BEHAVIOUR_KEYS } from "@/lib/rating";
 import {
   resolveStaffActor,
   teacherCanAccessClass,
@@ -27,6 +28,47 @@ const EvaluationEnum = z.enum([
   "POOR",
 ]);
 
+const PartialAttendanceSchema = z
+  .object({
+    schoolOpened: z.number().int().min(0).nullable().optional(),
+    schoolPresent: z.number().int().min(0).nullable().optional(),
+    sportOpened: z.number().int().min(0).nullable().optional(),
+    sportPresent: z.number().int().min(0).nullable().optional(),
+    othersOpened: z.number().int().min(0).nullable().optional(),
+    othersPresent: z.number().int().min(0).nullable().optional(),
+    organizedActivitiesOpened: z.number().int().min(0).nullable().optional(),
+    organizedActivitiesPresent: z.number().int().min(0).nullable().optional(),
+    remark: z.string().nullable().optional(),
+  })
+  .refine(
+    (a) =>
+      a.schoolOpened == null ||
+      a.schoolPresent == null ||
+      a.schoolPresent <= a.schoolOpened,
+    { message: "School days present cannot exceed school days opened." }
+  )
+  .refine(
+    (a) =>
+      a.sportOpened == null ||
+      a.sportPresent == null ||
+      a.sportPresent <= a.sportOpened,
+    { message: "Sport days present cannot exceed sport days opened." }
+  )
+  .refine(
+    (a) =>
+      a.othersOpened == null ||
+      a.othersPresent == null ||
+      a.othersPresent <= a.othersOpened,
+    { message: "Other activities present cannot exceed days opened." }
+  )
+  .refine(
+    (a) =>
+      a.organizedActivitiesOpened == null ||
+      a.organizedActivitiesPresent == null ||
+      a.organizedActivitiesPresent <= a.organizedActivitiesOpened,
+    { message: "Organized activities present cannot exceed days opened." }
+  );
+
 const BulkUploadSchema = z.object({
   sessionId: z.string().min(1, "Session is required"),
   class: z.string().min(1, "Class is required"),
@@ -42,6 +84,7 @@ const BulkUploadSchema = z.object({
               firstTest: z.number().min(0).max(20).nullable(),
               secondTest: z.number().min(0).max(20).nullable(),
               exam: z.number().min(0).max(60).nullable(),
+              clear: z.boolean().optional(),
             })
           )
           .min(1, "At least one subject score is required"),
@@ -51,32 +94,20 @@ const BulkUploadSchema = z.object({
 
   socialBehaviour: z
     .object({
-      obedience: RatingEnum.nullable(),
-      honesty: RatingEnum.nullable(),
-      responsibility: RatingEnum.nullable(),
-      selfControl: RatingEnum.nullable(),
-      leadership: RatingEnum.nullable(),
-      relationshipWithOthers: RatingEnum.nullable(),
-      gamesAndSports: RatingEnum.nullable(),
-      health: RatingEnum.nullable(),
-      neatness: RatingEnum.nullable(),
-      manipulativeSkill: RatingEnum.nullable(),
+      obedience: RatingEnum.nullable().optional(),
+      honesty: RatingEnum.nullable().optional(),
+      responsibility: RatingEnum.nullable().optional(),
+      selfControl: RatingEnum.nullable().optional(),
+      leadership: RatingEnum.nullable().optional(),
+      relationshipWithOthers: RatingEnum.nullable().optional(),
+      gamesAndSports: RatingEnum.nullable().optional(),
+      health: RatingEnum.nullable().optional(),
+      neatness: RatingEnum.nullable().optional(),
+      manipulativeSkill: RatingEnum.nullable().optional(),
     })
     .optional(),
 
-  attendance: z
-    .object({
-      schoolOpened: z.number().int().min(0).nullable(),
-      schoolPresent: z.number().int().min(0).nullable(),
-      sportOpened: z.number().int().min(0).nullable(),
-      sportPresent: z.number().int().min(0).nullable(),
-      othersOpened: z.number().int().min(0).nullable(),
-      othersPresent: z.number().int().min(0).nullable(),
-      organizedActivitiesOpened: z.number().int().min(0).nullable(),
-      organizedActivitiesPresent: z.number().int().min(0).nullable(),
-      remark: z.string().nullable(),
-    })
-    .optional(),
+  attendance: PartialAttendanceSchema.optional(),
 
   noInClass: z.number().int().min(0).nullable().optional(),
   evaluation: EvaluationEnum.nullable().optional(),
@@ -94,12 +125,13 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const className = searchParams.get("class");
     const sessionId = searchParams.get("sessionId");
-    const preferRole = searchParams.get("portalRole") as
-      | "ADMIN"
-      | "TEACHER"
-      | null;
+    const rawPortalRole = searchParams.get("portalRole");
+    const preferRole =
+      rawPortalRole === "ADMIN" || rawPortalRole === "TEACHER"
+        ? rawPortalRole
+        : undefined;
 
-    const actor = await resolveStaffActor(preferRole || undefined);
+    const actor = await resolveStaffActor(preferRole);
     if (!actor) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -119,6 +151,18 @@ export async function GET(req: Request) {
       );
     }
 
+    const allowedSubjectIds = isAdmin
+      ? null
+      : getTeacherAllowedSubjectIds(actor.teacher, className);
+
+    // Scoped teacher with zero subjects in this class gets an empty score map
+    if (allowedSubjectIds !== null && allowedSubjectIds.size === 0) {
+      return NextResponse.json(
+        { scoresByStudent: {} },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const students = await prisma.student.findMany({
       where: { class: className },
       select: { id: true, studentId: true },
@@ -132,6 +176,9 @@ export async function GET(req: Request) {
             where: {
               studentId: { in: studentDbIds },
               sessionId,
+              ...(allowedSubjectIds !== null
+                ? { subjectId: { in: Array.from(allowedSubjectIds) } }
+                : {}),
             },
             select: {
               studentId: true,
@@ -185,9 +232,11 @@ export async function POST(req: Request) {
     const validation = BulkUploadSchema.safeParse(body);
 
     if (!validation.success) {
+      const firstIssue = validation.error.issues[0]?.message;
       return NextResponse.json(
         {
           error:
+            firstIssue ||
             "Validation failed. Ensure all scores are within range (Tests 0–20, Exam 0–60).",
           details: validation.error.flatten().fieldErrors,
         },
@@ -206,15 +255,6 @@ export async function POST(req: Request) {
     const isAdmin = actor.kind === "ADMIN";
     const actorUserId = isAdmin ? actor.userId : actor.teacher.userId;
 
-    // Teacher: verify class access against DB
-    if (!isAdmin && !teacherCanAccessClass(actor.teacher, className)) {
-      return NextResponse.json(
-        { error: `Access denied: you are not assigned to ${className}.` },
-        { status: 403 }
-      );
-    }
-
-    // Verify session exists
     const session = await prisma.academicSession.findUnique({
       where: { id: sessionId },
     });
@@ -225,7 +265,24 @@ export async function POST(req: Request) {
       );
     }
 
-    // Preload all referenced subjects & students in 2 queries (eliminating N+1 lookups)
+    if (!isAdmin) {
+      if (!session.isActive) {
+        return NextResponse.json(
+          {
+            error:
+              "This academic session is closed. Only an Administrator can bulk upload into past sessions.",
+          },
+          { status: 403 }
+        );
+      }
+      if (!teacherCanAccessClass(actor.teacher, className)) {
+        return NextResponse.json(
+          { error: `Access denied: you are not assigned to ${className}.` },
+          { status: 403 }
+        );
+      }
+    }
+
     const allSubjectIds = Array.from(
       new Set(results.flatMap((r) => r.scores.map((s) => s.subjectId)))
     );
@@ -253,7 +310,6 @@ export async function POST(req: Request) {
       ? null
       : getTeacherAllowedSubjectIds(actor.teacher, className);
 
-    // Enforce teacher subject authorization before writing anything
     if (allowedSubjectIds !== null) {
       for (const subjectId of allSubjectIds) {
         if (!allowedSubjectIds.has(subjectId)) {
@@ -271,18 +327,37 @@ export async function POST(req: Request) {
     const canEditHomeroom =
       isAdmin || teacherCanEditHomeroomFields(actor.teacher, className);
 
-    const hasBehaviourInput =
-      canEditHomeroom &&
-      data.socialBehaviour &&
-      Object.values(data.socialBehaviour).some((v) => v !== null);
-    const behaviourScores = hasBehaviourInput
-      ? calculateSocialBehaviourScore(data.socialBehaviour!)
-      : null;
+    // Extract ONLY defined non-null attendance fields so shared updates NEVER wipe per-student attendance
+    const partialAttendanceUpdate: Record<string, number | string> = {};
+    if (canEditHomeroom && data.attendance) {
+      for (const [key, value] of Object.entries(data.attendance)) {
+        if (value !== undefined && value !== null && value !== "") {
+          partialAttendanceUpdate[key] = value;
+        }
+      }
+    }
+    const hasAttendanceUpdate = Object.keys(partialAttendanceUpdate).length > 0;
 
-    const hasAttendanceInput =
-      canEditHomeroom &&
-      data.attendance &&
-      Object.values(data.attendance).some((v) => v !== null && v !== "");
+    // Extract ONLY defined non-null socialBehaviour traits to merge safely with existing traits
+    const partialBehaviourTraits: Record<string, string> = {};
+    if (canEditHomeroom && data.socialBehaviour) {
+      for (const key of BEHAVIOUR_KEYS) {
+        const val = data.socialBehaviour[key];
+        if (val !== undefined && val !== null) {
+          partialBehaviourTraits[key] = val;
+        }
+      }
+    }
+    const hasBehaviourUpdate = Object.keys(partialBehaviourTraits).length > 0;
+
+    const trimmedAdmin = {
+      nextTermFees: data.nextTermFees?.trim() || "",
+      outstandingFees: data.outstandingFees?.trim() || "",
+      books: data.books?.trim() || "",
+      nextTermBegins: data.nextTermBegins?.trim() || "",
+      headTeacherComment: data.headTeacherComment?.trim() || "",
+      parentName: data.parentName?.trim() || "",
+    };
 
     let processed = 0;
     let skipped = 0;
@@ -301,35 +376,61 @@ export async function POST(req: Request) {
           continue;
         }
 
-        // Filter out untouched blank scores so we never bloat the DB with null rows
-        const nonBlankScores = studentResult.scores.filter(
-          (s) =>
-            s.firstTest !== null || s.secondTest !== null || s.exam !== null
-        );
+        const scoresToUpsert: typeof studentResult.scores = [];
+        const subjectIdsToDelete: string[] = [];
+        let invalidForStudent = 0;
 
-        if (nonBlankScores.length === 0) {
-          skipped++;
-          continue;
-        }
+        for (const s of studentResult.scores) {
+          const isBlank =
+            s.firstTest === null && s.secondTest === null && s.exam === null;
 
-        // Validate subjects against student's stream/level
-        const validScores = nonBlankScores.filter((s) => {
+          if (isBlank) {
+            if (s.clear) {
+              subjectIdsToDelete.push(s.subjectId);
+            }
+            continue;
+          }
+
           const subj = subjectMap.get(s.subjectId);
-          return (
-            subj &&
-            isSubjectValidForStudent(subj, student.class, student.studentType)
-          );
-        });
+          if (
+            !subj ||
+            !subj.isActive ||
+            !isSubjectValidForStudent(subj, student.class, student.studentType)
+          ) {
+            invalidForStudent++;
+            errors.push(
+              `${studentResult.studentId}: Subject "${subj?.name ?? s.subjectId}" is not valid for ${student.class}${student.studentType ? ` (${student.studentType})` : ""}`
+            );
+            continue;
+          }
 
-        if (validScores.length === 0) {
-          skipped++;
+          scoresToUpsert.push(s);
+        }
+
+        if (scoresToUpsert.length === 0 && subjectIdsToDelete.length === 0) {
+          if (invalidForStudent > 0) {
+            failed++;
+          } else {
+            skipped++;
+          }
           continue;
         }
 
-        // Write subject scores in small parallel chunks (safe for PgBouncer)
+        // Delete explicitly cleared scores
+        if (subjectIdsToDelete.length > 0) {
+          await prisma.result.deleteMany({
+            where: {
+              studentId: student.id,
+              sessionId,
+              subjectId: { in: subjectIdsToDelete },
+            },
+          });
+        }
+
+        // Write non-blank subject scores in small parallel chunks (safe for PgBouncer)
         const CHUNK_SIZE = 5;
-        for (let i = 0; i < validScores.length; i += CHUNK_SIZE) {
-          const chunk = validScores.slice(i, i + CHUNK_SIZE);
+        for (let i = 0; i < scoresToUpsert.length; i += CHUNK_SIZE) {
+          const chunk = scoresToUpsert.slice(i, i + CHUNK_SIZE);
           await Promise.all(
             chunk.map((score) => {
               const calculation = calculateSubjectResult(
@@ -396,18 +497,22 @@ export async function POST(req: Request) {
 
         const adminUpdates = isAdmin
           ? {
-              ...(data.nextTermFees ? { nextTermFees: data.nextTermFees } : {}),
-              ...(data.outstandingFees
-                ? { outstandingFees: data.outstandingFees }
+              ...(trimmedAdmin.nextTermFees
+                ? { nextTermFees: trimmedAdmin.nextTermFees }
                 : {}),
-              ...(data.books ? { books: data.books } : {}),
-              ...(data.nextTermBegins
-                ? { nextTermBegins: data.nextTermBegins }
+              ...(trimmedAdmin.outstandingFees
+                ? { outstandingFees: trimmedAdmin.outstandingFees }
                 : {}),
-              ...(data.headTeacherComment
-                ? { headTeacherComment: data.headTeacherComment }
+              ...(trimmedAdmin.books ? { books: trimmedAdmin.books } : {}),
+              ...(trimmedAdmin.nextTermBegins
+                ? { nextTermBegins: trimmedAdmin.nextTermBegins }
                 : {}),
-              ...(data.parentName ? { parentName: data.parentName } : {}),
+              ...(trimmedAdmin.headTeacherComment
+                ? { headTeacherComment: trimmedAdmin.headTeacherComment }
+                : {}),
+              ...(trimmedAdmin.parentName
+                ? { parentName: trimmedAdmin.parentName }
+                : {}),
             }
           : {};
 
@@ -424,12 +529,17 @@ export async function POST(req: Request) {
             percentageAvg: summary.percentageAvg,
             remark: summary.remark,
             uploadedById: actorUserId,
+            ...(session.isActive
+              ? { studentClass: student.class, studentType: student.studentType }
+              : {}),
             ...homeroomUpdates,
             ...adminUpdates,
           },
           create: {
             studentId: student.id,
             sessionId,
+            studentClass: student.class,
+            studentType: student.studentType,
             totalCumulative: summary.totalCumulative,
             totalScore: summary.totalScore,
             percentageAvg: summary.percentageAvg,
@@ -438,53 +548,62 @@ export async function POST(req: Request) {
             noInClass: canEditHomeroom ? (data.noInClass ?? null) : null,
             evaluation: canEditHomeroom ? (data.evaluation ?? null) : null,
             classTeacherComment: canEditHomeroom
-              ? (data.classTeacherComment || null)
+              ? (data.classTeacherComment?.trim() || null)
               : null,
-            nextTermFees: isAdmin ? (data.nextTermFees || null) : null,
-            outstandingFees: isAdmin ? (data.outstandingFees || null) : null,
-            books: isAdmin ? (data.books || null) : null,
-            nextTermBegins: isAdmin ? (data.nextTermBegins || null) : null,
+            nextTermFees: isAdmin ? (trimmedAdmin.nextTermFees || null) : null,
+            outstandingFees: isAdmin
+              ? (trimmedAdmin.outstandingFees || null)
+              : null,
+            books: isAdmin ? (trimmedAdmin.books || null) : null,
+            nextTermBegins: isAdmin ? (trimmedAdmin.nextTermBegins || null) : null,
             headTeacherComment: isAdmin
-              ? (data.headTeacherComment || null)
+              ? (trimmedAdmin.headTeacherComment || null)
               : null,
-            parentName: isAdmin ? (data.parentName || null) : null,
+            parentName: isAdmin ? (trimmedAdmin.parentName || null) : null,
           },
         });
 
-        if (hasBehaviourInput && data.socialBehaviour && behaviourScores) {
+        if (hasBehaviourUpdate) {
+          const existingBehaviour = await prisma.socialBehaviour.findUnique({
+            where: {
+              studentId_sessionId: { studentId: student.id, sessionId },
+            },
+          });
+          const mergedTraits: Record<string, unknown> = {};
+          for (const key of BEHAVIOUR_KEYS) {
+            mergedTraits[key] =
+              partialBehaviourTraits[key] ??
+              (existingBehaviour ? existingBehaviour[key] : null);
+          }
+          const mergedScores = calculateSocialBehaviourScore(mergedTraits);
+
           await prisma.socialBehaviour.upsert({
             where: {
-              studentId_sessionId: {
-                studentId: student.id,
-                sessionId,
-              },
+              studentId_sessionId: { studentId: student.id, sessionId },
             },
             update: {
-              ...data.socialBehaviour,
-              ...behaviourScores,
+              ...partialBehaviourTraits,
+              ...mergedScores,
             },
             create: {
               studentId: student.id,
               sessionId,
-              ...data.socialBehaviour,
-              ...behaviourScores,
+              ...partialBehaviourTraits,
+              ...mergedScores,
             },
           });
         }
 
-        if (hasAttendanceInput && data.attendance) {
+        if (hasAttendanceUpdate) {
           await prisma.attendance.upsert({
             where: {
-              studentId_sessionId: {
-                studentId: student.id,
-                sessionId,
-              },
+              studentId_sessionId: { studentId: student.id, sessionId },
             },
-            update: data.attendance,
+            update: partialAttendanceUpdate,
             create: {
               studentId: student.id,
               sessionId,
-              ...data.attendance,
+              ...partialAttendanceUpdate,
             },
           });
         }

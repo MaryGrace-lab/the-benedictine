@@ -94,7 +94,11 @@ interface ApplicationDetail {
 interface Props {
   applicationId: string;
   onClose: () => void;
-  onUpdate: (id: string, status: string, notes: string) => Promise<void>;
+  onUpdate: (
+    id: string,
+    status: string | undefined,
+    notes: string
+  ) => Promise<void>;
 }
 
 export default function AdmissionDetailModal({
@@ -149,7 +153,9 @@ export default function AdmissionDetailModal({
     if (!data) return;
     setSaving(true);
     try {
-      await onUpdate(data.id, overrideStatus ?? statusValue, notesValue);
+      const targetStatus = overrideStatus ?? statusValue;
+      const statusToSend = targetStatus !== data.status ? targetStatus : undefined;
+      await onUpdate(data.id, statusToSend, notesValue);
     } finally {
       setSaving(false);
     }
@@ -359,6 +365,20 @@ export default function AdmissionDetailModal({
                         </span>
                       )}
                   </div>
+                  {(data.status === "ACCEPTED" || data.status === "ADMITTED") && (
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <a
+                        href={`/api/admission/letter?id=${encodeURIComponent(data.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                      >
+                        <FileText className="size-3.5" aria-hidden="true" />
+                        Download Official Admission Letter (PDF)
+                        <ExternalLink className="size-3 opacity-80" aria-hidden="true" />
+                      </a>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 

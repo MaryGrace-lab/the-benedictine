@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
 import { sendEmail, statusUpdateEmail } from "@/lib/email";
 
 const ALLOWED_STATUSES = [
@@ -29,8 +29,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const adminSession = await getAdminFromSession();
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    const admin = await getAuthenticatedAdmin();
+    if (!admin) {
       return NextResponse.json(
         { error: "Admin access required" },
         { status: 401 }
@@ -68,8 +68,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const adminSession = await getAdminFromSession();
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    const admin = await getAuthenticatedAdmin();
+    if (!admin) {
       return NextResponse.json(
         { error: "Admin access required" },
         { status: 401 }
@@ -86,10 +86,21 @@ export async function PATCH(
       );
     }
 
+    const existing = await prisma.admissionApplication.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Application not found" },
+        { status: 404 }
+      );
+    }
+
     const { status, notes } = parsed.data;
+    const statusChanged = Boolean(status && status !== existing.status);
     const updateData: Record<string, unknown> = {};
 
-    if (status) {
+    if (statusChanged && status) {
       updateData.status = status;
       if (status === "UNDER_REVIEW") updateData.reviewedAt = new Date();
       if (["ACCEPTED", "REJECTED", "ADMITTED"].includes(status)) {
@@ -101,15 +112,18 @@ export async function PATCH(
       updateData.notes = notes;
     }
 
-    const application = await prisma.admissionApplication.update({
-      where: { id },
-      data: updateData,
-    });
+    const application =
+      Object.keys(updateData).length > 0
+        ? await prisma.admissionApplication.update({
+            where: { id },
+            data: updateData,
+          })
+        : existing;
 
     revalidatePath("/admin-portal/admission");
 
-    // Send status update email (fire-and-forget)
-    if (status) {
+    // Only email parents when status ACTUALLY changed (never on notes-only edits), and await cleanly
+    if (statusChanged && status) {
       const messages: Record<string, string> = {
         UNDER_REVIEW:
           "Your application is being reviewed by our admission committee.",
@@ -130,18 +144,26 @@ export async function PATCH(
       };
 
       if (messages[status] && application.registrationNumber) {
-        const emailData = statusUpdateEmail({
-          parentName: application.fatherName,
-          childName: `${application.surname} ${application.firstName}`,
-          registrationNumber: application.registrationNumber,
-          status,
-          message: messages[status],
-        });
-        sendEmail({ to: application.email, ...emailData });
+        try {
+          const emailData = statusUpdateEmail({
+            parentName: application.fatherName,
+            childName: `${application.surname} ${application.firstName}`,
+            registrationNumber: application.registrationNumber,
+            status,
+            message: messages[status],
+          });
+          await sendEmail({ to: application.email, ...emailData });
+        } catch (emailErr) {
+          console.error("Status update email failed:", emailErr);
+        }
       }
     }
 
-    return NextResponse.json({ success: true, application });
+    return NextResponse.json({
+      success: true,
+      statusChanged,
+      application,
+    });
   } catch (error) {
     console.error("Update error:", error);
     return NextResponse.json(

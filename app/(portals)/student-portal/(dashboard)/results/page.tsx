@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ReportCardView } from "@/components/portals/ReportCardView";
+import { compareSessionsDesc } from "@/lib/constants";
 import SessionSelector from "./SessionSelector";
 
 export const dynamic = "force-dynamic";
@@ -34,14 +35,18 @@ export default async function StudentResultsPage({
     redirect(unlockUrl);
   }
 
-  const availableSessions = await prisma.academicSession.findMany({
+  const rawSessions = await prisma.academicSession.findMany({
     where: {
       resultSummaries: {
         some: { studentId: studentProfile.id },
       },
     },
-    orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
-    select: { id: true, year: true, term: true, isActive: true },
+    select: { id: true, year: true, term: true, isActive: true, createdAt: true },
+  });
+
+  const availableSessions = [...rawSessions].sort((a, b) => {
+    if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+    return compareSessionsDesc(a, b);
   });
 
   if (!availableSessions.length) {
@@ -129,8 +134,8 @@ export default async function StudentResultsPage({
           student: {
             name: `${studentProfile.firstName} ${studentProfile.lastName}`,
             studentId: studentProfile.studentId,
-            class: studentProfile.class,
-            studentType: studentProfile.studentType,
+            class: resultSummary?.studentClass ?? studentProfile.class,
+            studentType: resultSummary?.studentType ?? studentProfile.studentType,
             guardianName: studentProfile.guardianName,
           },
           session: {

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import Image from "next/image";
 import { useReactToPrint } from "react-to-print";
-import { Printer, Download, GraduationCap, ShieldAlert, ClipboardList } from "lucide-react";
+import { Printer, Download, Loader2, GraduationCap, ShieldAlert, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
+import { SCHOOL_INFO } from "@/lib/school-info";
 import {
   Dialog,
   DialogContent,
@@ -37,10 +38,12 @@ export default function StudentCard({
   onClose,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+  const safeFileId = studentId.replace(/[^a-zA-Z0-9_-]/g, "-");
 
   const handlePrint = useReactToPrint({
     contentRef: cardRef,
-    documentTitle: `Student_Card_${studentId}`,
+    documentTitle: `Student_Card_${safeFileId}`,
     pageStyle: `
       @page { size: A5 landscape; margin: 0; }
       @media print {
@@ -50,23 +53,25 @@ export default function StudentCard({
   });
 
   const handleDownloadJPEG = async () => {
-    const { toJpeg } = await import("html-to-image");
-    if (cardRef.current) {
-      try {
-        const dataUrl = await toJpeg(cardRef.current, {
-          quality: 0.95,
-          pixelRatio: 3,
-          backgroundColor: "#FAF7F2",
-        });
-        const link = document.createElement("a");
-        link.download = `Student_Card_${studentId}.jpeg`;
-        link.href = dataUrl;
-        link.click();
-        toast.success("Student ID card image downloaded");
-      } catch (error) {
-        console.error("Image download failed:", error);
-        toast.error("Failed to download card image");
-      }
+    if (!cardRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      const { toJpeg } = await import("html-to-image");
+      const dataUrl = await toJpeg(cardRef.current, {
+        quality: 0.95,
+        pixelRatio: 3,
+        backgroundColor: "#FAF7F2",
+      });
+      const link = document.createElement("a");
+      link.download = `Student_Card_${safeFileId}.jpeg`;
+      link.href = dataUrl;
+      link.click();
+      toast.success("Student ID card image downloaded");
+    } catch (error) {
+      console.error("Image download failed:", error);
+      toast.error("Failed to download card image");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -110,7 +115,7 @@ export default function StudentCard({
                     Catholic Education Centre
                   </p>
                   <p className="text-[5.5px] text-[#6B5344] mt-0.5 line-clamp-1">
-                    37, Old Mechanic Road, Off Siluko Road, Egor, Benin City
+                    {SCHOOL_INFO.address.street}, {SCHOOL_INFO.address.city}
                   </p>
                 </div>
               </div>
@@ -138,7 +143,7 @@ export default function StudentCard({
                     <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
                       Card ID
                     </span>
-                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">
+                    <span className="text-[9px] font-bold text-[#3D1902] font-mono tracking-tight break-all leading-tight">
                       {studentId}
                     </span>
                   </div>
@@ -149,7 +154,7 @@ export default function StudentCard({
                     <span className="text-[6px] font-bold text-[#8B5E3C] uppercase tracking-widest mb-0.5">
                       School ID
                     </span>
-                    <span className="text-[10px] font-bold text-[#3D1902] font-mono tracking-wider truncate">
+                    <span className="text-[9.5px] font-bold text-[#3D1902] font-mono tracking-normal break-all leading-tight">
                       {schoolId}
                     </span>
                   </div>
@@ -160,7 +165,7 @@ export default function StudentCard({
                     <span className="text-[6px] font-bold text-[#FAF7F2]/70 uppercase tracking-widest mb-0.5">
                       Password
                     </span>
-                    <span className="text-[10px] font-black text-white font-mono tracking-wider truncate">
+                    <span className="text-[9.5px] font-black text-white font-mono tracking-tight break-all leading-tight">
                       {password}
                     </span>
                   </div>
@@ -168,7 +173,7 @@ export default function StudentCard({
                     <span className="text-[6px] font-bold text-[#FAF7F2]/80 uppercase tracking-widest mb-0.5">
                       Result PIN
                     </span>
-                    <span className="text-[11px] font-black text-white font-mono tracking-widest truncate">
+                    <span className="text-[11px] font-black text-white font-mono tracking-widest break-all leading-tight">
                       {pin}
                     </span>
                   </div>
@@ -229,10 +234,7 @@ export default function StudentCard({
               </div>
 
               <div className="pt-2 border-t border-[#8B5E3C]/10 text-center text-[5.5px] text-[#6B5344]">
-                <p>
-                  37, Old Mechanic Road, Off Siluko Road, Egor, Benin City, Edo
-                  State, Nigeria
-                </p>
+                <p>{SCHOOL_INFO.address.full}</p>
               </div>
             </div>
           </div>
@@ -250,11 +252,16 @@ export default function StudentCard({
           <Button
             type="button"
             variant="secondary"
+            disabled={downloading}
             onClick={handleDownloadJPEG}
             className="w-full sm:w-auto gap-1.5"
           >
-            <Download className="h-4 w-4" />
-            Download Image
+            {downloading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            {downloading ? "Downloading..." : "Download Image"}
           </Button>
           <Button
             type="button"

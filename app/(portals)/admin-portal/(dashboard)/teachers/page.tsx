@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
-import { preferCatalogueSubjects } from "@/lib/subjects";
 import ManageTeachersClient from "./ManageTeachersClient";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,7 @@ export default async function ManageTeachersPage() {
         assignments: {
           include: {
             subject: {
-              select: { id: true, name: true, level: true, stream: true },
+              select: { id: true, name: true, level: true, stream: true, isActive: true },
             },
           },
           orderBy: [{ className: "asc" }, { subject: { name: "asc" } }],
@@ -33,6 +32,7 @@ export default async function ManageTeachersPage() {
       },
     }),
     prisma.subject.findMany({
+      where: { isActive: true },
       orderBy: [{ level: "asc" }, { name: "asc" }],
       select: { id: true, name: true, level: true, stream: true },
     }),
@@ -44,7 +44,7 @@ export default async function ManageTeachersPage() {
         ...t,
         createdAt: t.createdAt.toISOString(),
       }))}
-      allSubjects={preferCatalogueSubjects(subjects)}
+      allSubjects={subjects}
     />
   );
 }

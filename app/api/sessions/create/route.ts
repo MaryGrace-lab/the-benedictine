@@ -10,7 +10,14 @@ const CreateSessionSchema = z.object({
   year: z
     .string()
     .trim()
-    .regex(/^\d{4}\/\d{4}$/, "Year must follow YYYY/YYYY format (e.g. 2025/2026)"),
+    .regex(/^\d{4}\/\d{4}$/, "Year must follow YYYY/YYYY format (e.g. 2025/2026)")
+    .refine(
+      (val) => {
+        const [start, end] = val.split("/").map(Number);
+        return Number.isInteger(start) && Number.isInteger(end) && end === start + 1;
+      },
+      "Academic year must span two consecutive years (e.g. 2025/2026)"
+    ),
   term: z.enum(["FIRST", "SECOND", "THIRD"]),
   isActive: z.boolean().optional().default(false),
 });
@@ -50,20 +57,21 @@ export async function POST(req: Request) {
       );
     }
 
-    if (isActive) {
-      await prisma.academicSession.updateMany({
-        where: { isActive: true },
-        data: { isActive: false },
-      });
-    }
-
-    const session = await prisma.academicSession.create({
-      data: {
-        year,
-        term: term as Term,
-        isActive,
-      },
-    });
+    const session = isActive
+      ? (
+          await prisma.$transaction([
+            prisma.academicSession.updateMany({
+              where: { isActive: true },
+              data: { isActive: false },
+            }),
+            prisma.academicSession.create({
+              data: { year, term: term as Term, isActive: true },
+            }),
+          ])
+        )[1]
+      : await prisma.academicSession.create({
+          data: { year, term: term as Term, isActive: false },
+        });
 
     revalidateAllPortals();
 

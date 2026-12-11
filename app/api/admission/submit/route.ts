@@ -1,52 +1,96 @@
 // app/api/admission/submit/route.ts
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { sendEmail, applicationSubmittedEmail } from "@/lib/email";
+import { SCHOOL_INFO } from "@/lib/school-info";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const DocumentPathSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) =>
+      val.startsWith("admissions/") ||
+      val.includes("/admission-documents/admissions/"),
+    "Invalid document path"
+  )
+  .nullable()
+  .optional();
 
 const AdmissionSchema = z.object({
-  surname: z.string().min(1).max(50),
-  firstName: z.string().min(1).max(50),
-  middleName: z.string().max(50).nullable().optional(),
-  gender: z.string().min(1),
-  dateOfBirth: z.string().min(1),
-  placeOfBirth: z.string().min(1),
-  nationality: z.string().default("Nigerian"),
-  stateOfOrigin: z.string().min(1),
-  lga: z.string().min(1),
-  religion: z.string().min(1),
-  bloodGroup: z.string().nullable().optional(),
-  genotype: z.string().nullable().optional(),
+  surname: z.string().trim().min(1).max(50),
+  firstName: z.string().trim().min(1).max(50),
+  middleName: z.string().trim().max(50).nullable().optional(),
+  gender: z.string().trim().min(1),
+  dateOfBirth: z.string().trim().min(1),
+  placeOfBirth: z.string().trim().min(1),
+  nationality: z.string().trim().default("Nigerian"),
+  stateOfOrigin: z.string().trim().min(1),
+  lga: z.string().trim().min(1),
+  religion: z.string().trim().min(1),
+  bloodGroup: z.string().trim().nullable().optional(),
+  genotype: z.string().trim().nullable().optional(),
 
-  fatherName: z.string().min(1),
-  motherName: z.string().min(1),
-  guardianName: z.string().nullable().optional(),
-  occupation: z.string().min(1),
-  email: z.string().email(),
-  phoneNumber: z.string().min(1),
-  alternatePhone: z.string().nullable().optional(),
-  residentialAddress: z.string().min(1),
-  emergencyContact: z.string().min(1),
-  emergencyPhone: z.string().min(1),
+  fatherName: z.string().trim().min(1),
+  motherName: z.string().trim().min(1),
+  guardianName: z.string().trim().nullable().optional(),
+  occupation: z.string().trim().min(1),
+  email: z.string().trim().email().toLowerCase(),
+  phoneNumber: z.string().trim().min(1),
+  alternatePhone: z.string().trim().nullable().optional(),
+  residentialAddress: z.string().trim().min(1),
+  emergencyContact: z.string().trim().min(1),
+  emergencyPhone: z.string().trim().min(1),
 
-  previousSchool: z.string().nullable().optional(),
-  previousClass: z.string().nullable().optional(),
-  applyingClass: z.string().min(1),
-  session: z.string().default("2026/2027"),
+  previousSchool: z.string().trim().nullable().optional(),
+  previousClass: z.string().trim().nullable().optional(),
+  applyingClass: z.string().trim().min(1),
+  session: z.string().trim().default("2026/2027"),
 
-  allergies: z.string().nullable().optional(),
-  medicalConditions: z.string().nullable().optional(),
-  specialNeeds: z.string().nullable().optional(),
-  emergencyMedicalInfo: z.string().nullable().optional(),
+  allergies: z.string().trim().nullable().optional(),
+  medicalConditions: z.string().trim().nullable().optional(),
+  specialNeeds: z.string().trim().nullable().optional(),
+  emergencyMedicalInfo: z.string().trim().nullable().optional(),
 
-  documents: z.object({
-    birthCertificate: z.string().nullable().optional(),
-    passportPhoto: z.string().nullable().optional(),
-    previousResult: z.string().nullable().optional(),
-    medicalReport: z.string().nullable().optional(),
-    recommendationLetter: z.string().nullable().optional(),
-  }).optional(),
+  documents: z
+    .object({
+      birthCertificate: DocumentPathSchema,
+      passportPhoto: DocumentPathSchema,
+      previousResult: DocumentPathSchema,
+      medicalReport: DocumentPathSchema,
+      recommendationLetter: DocumentPathSchema,
+    })
+    .optional(),
 });
+
+async function generateNextRegistrationNumber(year: number): Promise<string> {
+  const prefix = `TBA/${year}/`;
+  const latest = await prisma.admissionApplication.findFirst({
+    where: { registrationNumber: { startsWith: prefix } },
+    orderBy: { registrationNumber: "desc" },
+    select: { registrationNumber: true },
+  });
+
+  let nextSeq = 1;
+  if (latest?.registrationNumber) {
+    const suffix = latest.registrationNumber.slice(prefix.length);
+    const parsed = Number.parseInt(suffix, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      nextSeq = parsed + 1;
+    }
+  }
+  return `${prefix}${String(nextSeq).padStart(4, "0")}`;
+}
 
 export async function POST(req: Request) {
   try {
@@ -65,12 +109,12 @@ export async function POST(req: Request) {
 
     const data = validation.data;
 
-    // Prevent duplicate child application
+    // Case-insensitive duplicate check
     const duplicate = await prisma.admissionApplication.findFirst({
       where: {
-        email: data.email,
-        surname: data.surname,
-        firstName: data.firstName,
+        email: { equals: data.email, mode: "insensitive" },
+        surname: { equals: data.surname, mode: "insensitive" },
+        firstName: { equals: data.firstName, mode: "insensitive" },
         applyingClass: data.applyingClass,
         status: { not: "REJECTED" },
       },
@@ -84,52 +128,75 @@ export async function POST(req: Request) {
     }
 
     const year = new Date().getFullYear();
-    const count = await prisma.admissionApplication.count();
-    const registrationNumber = `TBA/${year}/${String(count + 1).padStart(4, "0")}`;
+    let application: Awaited<
+      ReturnType<typeof prisma.admissionApplication.create>
+    > | null = null;
 
-    const application = await prisma.admissionApplication.create({
-      data: {
-        registrationNumber,
-        status: "SUBMITTED",
-        currentStep: 6,
-        surname: data.surname,
-        firstName: data.firstName,
-        middleName: data.middleName ?? null,
-        gender: data.gender,
-        dateOfBirth: data.dateOfBirth,
-        placeOfBirth: data.placeOfBirth,
-        nationality: data.nationality,
-        stateOfOrigin: data.stateOfOrigin,
-        lga: data.lga,
-        religion: data.religion,
-        bloodGroup: data.bloodGroup ?? null,
-        genotype: data.genotype ?? null,
-        fatherName: data.fatherName,
-        motherName: data.motherName,
-        guardianName: data.guardianName ?? null,
-        occupation: data.occupation,
-        email: data.email,
-        phoneNumber: data.phoneNumber,
-        alternatePhone: data.alternatePhone ?? null,
-        residentialAddress: data.residentialAddress,
-        emergencyContact: data.emergencyContact,
-        emergencyPhone: data.emergencyPhone,
-        previousSchool: data.previousSchool ?? null,
-        previousClass: data.previousClass ?? null,
-        applyingClass: data.applyingClass,
-        session: data.session,
-        allergies: data.allergies ?? null,
-        medicalConditions: data.medicalConditions ?? null,
-        specialNeeds: data.specialNeeds ?? null,
-        emergencyMedicalInfo: data.emergencyMedicalInfo ?? null,
-        birthCertificate: data.documents?.birthCertificate ?? null,
-        passportPhoto: data.documents?.passportPhoto ?? null,
-        previousResult: data.documents?.previousResult ?? null,
-        medicalReport: data.documents?.medicalReport ?? null,
-        recommendationLetter: data.documents?.recommendationLetter ?? null,
-        submittedAt: new Date(),
-      },
-    });
+    // Bounded retry loop handles concurrent submissions safely (no count()+1 collision bug)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const registrationNumber = await generateNextRegistrationNumber(year);
+      try {
+        application = await prisma.admissionApplication.create({
+          data: {
+            registrationNumber,
+            status: "SUBMITTED",
+            currentStep: 6,
+            surname: data.surname,
+            firstName: data.firstName,
+            middleName: data.middleName ?? null,
+            gender: data.gender,
+            dateOfBirth: data.dateOfBirth,
+            placeOfBirth: data.placeOfBirth,
+            nationality: data.nationality,
+            stateOfOrigin: data.stateOfOrigin,
+            lga: data.lga,
+            religion: data.religion,
+            bloodGroup: data.bloodGroup ?? null,
+            genotype: data.genotype ?? null,
+            fatherName: data.fatherName,
+            motherName: data.motherName,
+            guardianName: data.guardianName ?? null,
+            occupation: data.occupation,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            alternatePhone: data.alternatePhone ?? null,
+            residentialAddress: data.residentialAddress,
+            emergencyContact: data.emergencyContact,
+            emergencyPhone: data.emergencyPhone,
+            previousSchool: data.previousSchool ?? null,
+            previousClass: data.previousClass ?? null,
+            applyingClass: data.applyingClass,
+            session: data.session,
+            allergies: data.allergies ?? null,
+            medicalConditions: data.medicalConditions ?? null,
+            specialNeeds: data.specialNeeds ?? null,
+            emergencyMedicalInfo: data.emergencyMedicalInfo ?? null,
+            birthCertificate: data.documents?.birthCertificate ?? null,
+            passportPhoto: data.documents?.passportPhoto ?? null,
+            previousResult: data.documents?.previousResult ?? null,
+            medicalReport: data.documents?.medicalReport ?? null,
+            recommendationLetter: data.documents?.recommendationLetter ?? null,
+            submittedAt: new Date(),
+          },
+        });
+        break;
+      } catch (err: unknown) {
+        const isUniqueCollision =
+          typeof err === "object" &&
+          err !== null &&
+          "code" in err &&
+          (err as { code?: string }).code === "P2002";
+        if (!isUniqueCollision || attempt === 4) {
+          throw err;
+        }
+      }
+    }
+
+    if (!application) {
+      throw new Error("Could not allocate registration number");
+    }
+
+    revalidatePath("/admin-portal/admission");
 
     // 1. Parent confirmation email
     try {
@@ -145,25 +212,25 @@ export async function POST(req: Request) {
       console.error("Parent email failed:", e);
     }
 
-    // 2. School notification – this is the critical one that was missing
+    // 2. School notification (HTML-escaped, canonical email)
     try {
       const schoolResult = await sendEmail({
-        to: "thebenedictineacademy@gmail.com",
+        to: SCHOOL_INFO.email.display,
         subject: `New Application – ${application.registrationNumber}`,
         html: `
           <p>A new admission application has been submitted:</p>
-          <p><strong>Student:</strong> ${data.surname} ${data.firstName}</p>
-          <p><strong>Class:</strong> ${data.applyingClass}</p>
-          <p><strong>Registration:</strong> ${application.registrationNumber}</p>
+          <p><strong>Student:</strong> ${escapeHtml(data.surname)} ${escapeHtml(data.firstName)}</p>
+          <p><strong>Class:</strong> ${escapeHtml(data.applyingClass)}</p>
+          <p><strong>Registration:</strong> ${escapeHtml(application.registrationNumber || "")}</p>
           <p>
-            <a href="${process.env.NEXT_PUBLIC_APP_URL}/admin-portal/admission">
+            <a href="${escapeHtml(process.env.NEXT_PUBLIC_APP_URL || "")}/admin-portal/admission">
               Review in Admin Portal
             </a>
           </p>
         `,
       });
       if (!schoolResult.success) {
-        console.error("School notification failed to send. Resend returned false.");
+        console.error("School notification failed to send.");
       }
     } catch (e) {
       console.error("School notification email error:", e);

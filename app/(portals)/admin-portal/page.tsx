@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPortalIndexPage() {
-  const session = await getAdminFromSession();
-  if (session) {
+  const admin = await getAuthenticatedAdmin();
+  if (admin) {
     redirect("/admin-portal/dashboard");
   }
   redirect("/admin-portal/login");

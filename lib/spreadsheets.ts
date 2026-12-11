@@ -4,6 +4,14 @@
 
 export type ParsedSheetRow = Record<string, string>;
 
+function formatExcelCell(val: unknown): string {
+  if (val === null || val === undefined) return "";
+  if (val instanceof Date) {
+    return val.toISOString().split("T")[0];
+  }
+  return String(val).trim();
+}
+
 /**
  * Parses an uploaded .csv or .xlsx file into normalized key-value string records.
  */
@@ -24,11 +32,26 @@ export async function parseSpreadsheetFile(
       transformHeader: (h) => h.trim(),
     });
 
+    const fatalErrors = (parsed.errors || []).filter(
+      (e) => e.type === "Quotes" || e.code === "TooFewFields"
+    );
+    if (fatalErrors.length > 0 && parsed.data.length === 0) {
+      throw new Error(
+        `CSV formatting error: ${fatalErrors[0].message || "Unable to parse file."}`
+      );
+    }
+
     const headers = (parsed.meta.fields || []).map((f) => f.trim());
     const rows: ParsedSheetRow[] = parsed.data.map((raw) => {
       const normalized: ParsedSheetRow = {};
       for (const [k, v] of Object.entries(raw)) {
-        normalized[k.trim()] = v === null || v === undefined ? "" : String(v).trim();
+        if (k === "__parsed_extra") continue;
+        const cleanKey = k.trim();
+        const strVal = v === null || v === undefined ? "" : String(v).trim();
+        // Avoid overwriting a non-empty value with an empty duplicate header
+        if (!normalized[cleanKey] || strVal !== "") {
+          normalized[cleanKey] = strVal;
+        }
       }
       return normalized;
     });
@@ -58,9 +81,10 @@ export async function parseSpreadsheetFile(
       const record: ParsedSheetRow = {};
       headers.forEach((header, colIdx) => {
         if (!header) return;
-        const val = cells[colIdx];
-        record[header] =
-          val === null || val === undefined ? "" : String(val).trim();
+        const strVal = formatExcelCell(cells[colIdx]);
+        if (!record[header] || strVal !== "") {
+          record[header] = strVal;
+        }
       });
       rows.push(record);
     }
@@ -71,16 +95,22 @@ export async function parseSpreadsheetFile(
   throw new Error("Unsupported file format. Please upload a .csv or .xlsx file.");
 }
 
+/**
+ * Escapes a CSV cell and neutralizes spreadsheet formula injection (=, +, -, @, tab, CR).
+ */
 function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  const str = String(value);
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
 }
 
-/** Downloads an array of rows as a UTF-8 CSV file */
+/** Downloads an array of rows as a UTF-8 CSV file (with BOM for Windows Excel) */
 export function downloadCsvFile(
   filename: string,
   headers: string[],
@@ -90,14 +120,16 @@ export function downloadCsvFile(
     headers.map(escapeCsvCell).join(","),
     ...rows.map((r) => r.map(escapeCsvCell).join(",")),
   ];
-  const csv = lines.join("\r\n");
+  const csv = `\uFEFF${lines.join("\r\n")}`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename.endsWith(".csv") ? filename : `${filename}.csv`;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Downloads an array of rows as an Excel (.xlsx) workbook */
@@ -114,9 +146,13 @@ export async function downloadXlsxFile(
         if (typeof cell === "number" && !Number.isNaN(cell)) {
           return { type: Number, value: cell };
         }
+        let strVal = cell === null || cell === undefined ? "" : String(cell);
+        if (/^[=+\-@\t\r]/.test(strVal)) {
+          strVal = `'${strVal}`;
+        }
         return {
           type: String,
-          value: cell === null || cell === undefined ? "" : String(cell),
+          value: strVal,
         };
       })
     ),
@@ -134,7 +170,10 @@ export function getCellByAliases(
 ): string {
   const normalizedMap = new Map<string, string>();
   for (const [key, val] of Object.entries(row)) {
-    normalizedMap.set(key.toLowerCase().replace(/[\s_-]+/g, ""), val);
+    const normKey = key.toLowerCase().replace(/[\s_-]+/g, "");
+    if (!normalizedMap.get(normKey) || val !== "") {
+      normalizedMap.set(normKey, val);
+    }
   }
   for (const alias of aliases) {
     const clean = alias.toLowerCase().replace(/[\s_-]+/g, "");

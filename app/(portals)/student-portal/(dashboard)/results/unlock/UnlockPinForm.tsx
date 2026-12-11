@@ -15,7 +15,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SCHOOL_INFO } from "@/lib/school-info";
 
-export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
+export function UnlockPinForm({
+  targetSession,
+  hasPin = true,
+}: {
+  targetSession?: string;
+  hasPin?: boolean;
+}) {
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
@@ -75,41 +81,51 @@ export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
         </CardHeader>
 
         <CardContent className="space-y-5">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              type="password"
-              inputMode="numeric"
-              pattern="\d*"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="• • • • • •"
-              maxLength={6}
-              className="h-14 rounded-xl bg-muted/40 text-center font-mono text-2xl tracking-[0.45em] tabular-nums"
-              autoFocus
-              disabled={loading}
-              aria-label="Result PIN"
-            />
-            <Button
-              type="submit"
-              disabled={loading || !pin.trim()}
-              className="group h-11 w-full gap-2 font-semibold"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Verifying PIN...
-                </>
-              ) : (
-                <>
-                  <span>Unlock Report Card</span>
-                  <ArrowRight
-                    className="size-4 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </>
-              )}
-            </Button>
-          </form>
+          {!hasPin ? (
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-foreground space-y-2">
+              <p className="font-semibold">No Result PIN Configured Yet</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Your Result PIN has not been issued or has been cleared. Please
+                contact the school office to obtain your 6-digit Result PIN.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input
+                type="password"
+                inputMode="numeric"
+                pattern="\d*"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="• • • • • •"
+                maxLength={6}
+                className="h-14 rounded-xl bg-muted/40 text-center font-mono text-2xl tracking-[0.45em] tabular-nums"
+                autoFocus
+                disabled={loading}
+                aria-label="Result PIN"
+              />
+              <Button
+                type="submit"
+                disabled={loading || !pin.trim()}
+                className="group h-11 w-full gap-2 font-semibold"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    Verifying PIN...
+                  </>
+                ) : (
+                  <>
+                    <span>Unlock Report Card</span>
+                    <ArrowRight
+                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
 
           <div className="space-y-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
             <p className="inline-flex items-center justify-center gap-1.5">

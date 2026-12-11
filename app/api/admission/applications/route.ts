@@ -1,40 +1,54 @@
-//app/api/admission/applications/route.ts
+// app/api/admission/applications/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminFromSession } from "@/lib/jwt";
+import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { ApplicationStatus } from "@prisma/client";
 import { z } from "zod";
 
-// Validation for public tracking
 const TrackingSchema = z.object({
-  email: z.string().email().optional(),
-  registrationNumber: z.string().optional(),
-}).refine((data) => data.email || data.registrationNumber, {
-  message: "Email or Registration Number is required",
+  email: z.string().trim().email("Please enter the parent email address used on the application"),
+  registrationNumber: z.string().trim().min(1, "Registration number is required"),
 });
+
+const VALID_STATUSES = new Set<string>(Object.values(ApplicationStatus));
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const email = searchParams.get("email");
-    const registrationNumber = searchParams.get("registrationNumber");
+    const rawEmail = searchParams.get("email");
+    const rawReg = searchParams.get("registrationNumber");
 
-    // PUBLIC: Track single application by email or registration number
-    if (email || registrationNumber) {
-      const trackingValidation = TrackingSchema.safeParse({ email, registrationNumber });
-      
+    // PUBLIC: Track single application — requires BOTH registrationNumber AND matching email
+    if (rawEmail !== null || rawReg !== null) {
+      const trackingValidation = TrackingSchema.safeParse({
+        email: rawEmail ?? "",
+        registrationNumber: rawReg ?? "",
+      });
+
       if (!trackingValidation.success) {
         return NextResponse.json(
-          { error: "Email or Registration Number is required" },
+          {
+            error:
+              trackingValidation.error.issues[0]?.message ||
+              "Both Registration Number and Email are required",
+          },
           { status: 400 }
         );
       }
 
-      const where = registrationNumber
-        ? { registrationNumber: registrationNumber.trim() }
-        : { email: email!.trim().toLowerCase() };
+      const { email, registrationNumber } = trackingValidation.data;
 
       const application = await prisma.admissionApplication.findFirst({
-        where,
+        where: {
+          registrationNumber: {
+            equals: registrationNumber,
+            mode: "insensitive",
+          },
+          email: {
+            equals: email.toLowerCase(),
+            mode: "insensitive",
+          },
+        },
         select: {
           id: true,
           registrationNumber: true,
@@ -49,25 +63,34 @@ export async function GET(request: NextRequest) {
 
       if (!application) {
         return NextResponse.json(
-          { error: "Application not found. Please check your details." },
+          { error: "Application not found. Please verify both your registration number and email." },
           { status: 404 }
         );
       }
 
-      return NextResponse.json({ application });
+      return NextResponse.json(
+        { application },
+        { headers: { "Cache-Control": "no-store" } }
+      );
     }
 
-    // ADMIN: List all applications (requires authentication)
-    const adminSession = await getAdminFromSession();
-    if (!adminSession || adminSession.role !== "ADMIN") {
+    // ADMIN: List all applications (DB-verified admin auth)
+    const admin = await getAuthenticatedAdmin();
+    if (!admin) {
       return NextResponse.json(
         { error: "Admin access required to view all applications" },
         { status: 401 }
       );
     }
 
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
-    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20")));
+    const parsedPage = Number.parseInt(searchParams.get("page") || "1", 10);
+    const parsedLimit = Number.parseInt(searchParams.get("limit") || "20", 10);
+    const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+    const limit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(50, parsedLimit)
+        : 20;
+
     const status = searchParams.get("status");
     const search = searchParams.get("search");
     const applyingClass = searchParams.get("class");
@@ -75,19 +98,26 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = {};
 
     if (status && status !== "ALL") {
-      where.status = status;
+      if (!VALID_STATUSES.has(status)) {
+        return NextResponse.json(
+          { error: "Invalid status filter" },
+          { status: 400 }
+        );
+      }
+      where.status = status as ApplicationStatus;
     }
 
     if (applyingClass && applyingClass !== "ALL") {
       where.applyingClass = applyingClass;
     }
 
-    if (search) {
+    if (search && search.trim()) {
+      const q = search.trim();
       where.OR = [
-        { firstName: { contains: search, mode: "insensitive" } },
-        { surname: { contains: search, mode: "insensitive" } },
-        { registrationNumber: { contains: search, mode: "insensitive" } },
-        { email: { contains: search, mode: "insensitive" } },
+        { firstName: { contains: q, mode: "insensitive" } },
+        { surname: { contains: q, mode: "insensitive" } },
+        { registrationNumber: { contains: q, mode: "insensitive" } },
+        { email: { contains: q, mode: "insensitive" } },
       ];
     }
 
@@ -130,6 +160,7 @@ export async function GET(request: NextRequest) {
         rejected += row._count.id;
       } else if (
         [
+          "DRAFT",
           "SUBMITTED",
           "UNDER_REVIEW",
           "AWAITING_TEST",

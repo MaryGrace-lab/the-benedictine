@@ -1,11 +1,15 @@
 // app/api/teachers/edit/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import {
+  getAuthenticatedAdmin,
+  isSubjectValidForStudent,
+} from "@/lib/teacher-auth";
 import { validatePasswordStrength } from "@/lib/auth";
 import { SCHOOL_CLASSES } from "@/lib/constants";
 import { revalidateAllPortals } from "@/lib/revalidation";
 import bcrypt from "bcryptjs";
+import { Role } from "@prisma/client";
 import { z } from "zod";
 
 const AssignmentSchema = z.object({
@@ -17,7 +21,7 @@ const EditTeacherSchema = z.object({
   teacherId: z.string().min(1, "Teacher ID is required"),
   name: z.string().trim().min(2).max(100).optional(),
   email: z.string().trim().email().toLowerCase().optional(),
-  password: z.string().max(72).optional(),
+  password: z.string().trim().max(72).optional(),
   assignedClass: z.enum(SCHOOL_CLASSES).nullable().optional(),
   assignments: z.array(AssignmentSchema).optional(),
 });
@@ -41,9 +45,86 @@ export async function PUT(req: Request) {
     const { teacherId, name, email, password, assignedClass, assignments } =
       parsed.data;
 
-    const teacher = await prisma.user.findUnique({ where: { id: teacherId } });
+    const teacher = await prisma.user.findUnique({
+      where: { id: teacherId },
+      include: { _count: { select: { assignments: true } } },
+    });
     if (!teacher || teacher.role !== "TEACHER") {
       return NextResponse.json({ error: "Teacher not found" }, { status: 404 });
+    }
+
+    const finalAssignedClass =
+      assignedClass !== undefined ? assignedClass : teacher.assignedClass;
+    const finalAssignmentCount =
+      assignments !== undefined ? assignments.length : teacher._count.assignments;
+
+    if (!finalAssignedClass && finalAssignmentCount === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "A teacher must have at least a Homeroom Class or one Class/Subject assignment.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Prevent two teachers from holding Form Teacher rights for the same class
+    if (finalAssignedClass) {
+      const existingFormTeacher = await prisma.user.findFirst({
+        where: {
+          role: Role.TEACHER,
+          assignedClass: finalAssignedClass,
+          id: { not: teacherId },
+        },
+        select: { id: true, name: true },
+      });
+      if (existingFormTeacher) {
+        return NextResponse.json(
+          {
+            error: `${existingFormTeacher.name} is already assigned as Form Teacher for ${finalAssignedClass}. Unassign them first before reassigning.`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Validate assignments against live DB subjects & class compatibility before mutating
+    const uniqueAssignments =
+      assignments !== undefined
+        ? Array.from(
+            new Map(
+              assignments.map((a) => [`${a.className}::${a.subjectId}`, a])
+            ).values()
+          )
+        : undefined;
+
+    if (uniqueAssignments && uniqueAssignments.length > 0) {
+      const subjectIds = Array.from(
+        new Set(uniqueAssignments.map((a) => a.subjectId))
+      );
+      const dbSubjects = await prisma.subject.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true, level: true, stream: true, isActive: true },
+      });
+      const subjectMap = new Map(dbSubjects.map((s) => [s.id, s]));
+
+      for (const a of uniqueAssignments) {
+        const subj = subjectMap.get(a.subjectId);
+        if (!subj || !subj.isActive) {
+          return NextResponse.json(
+            { error: "One or more selected subjects do not exist or are archived." },
+            { status: 400 }
+          );
+        }
+        if (!isSubjectValidForStudent(subj, a.className, null)) {
+          return NextResponse.json(
+            {
+              error: `Subject "${subj.name}" is not valid for ${a.className}.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const updateData: {
@@ -57,42 +138,38 @@ export async function PUT(req: Request) {
     if (email) updateData.email = email;
     if (assignedClass !== undefined) updateData.assignedClass = assignedClass;
 
-    if (password && password.trim().length > 0) {
-      const strength = validatePasswordStrength(password.trim());
+    if (password && password.length > 0) {
+      const strength = validatePasswordStrength(password);
       if (!strength.valid) {
         return NextResponse.json({ error: strength.message }, { status: 400 });
       }
-      updateData.password = await bcrypt.hash(password.trim(), 10);
+      updateData.password = await bcrypt.hash(password, 10);
     }
 
-    await prisma.user.update({
-      where: { id: teacherId },
-      data: updateData,
-    });
-
-    // Replace class/subject assignments if explicitly sent
-    if (assignments !== undefined) {
-      await prisma.teacherAssignment.deleteMany({
-        where: { teacherId },
-      });
-
-      const uniqueAssignments = Array.from(
-        new Map(
-          assignments.map((a) => [`${a.className}::${a.subjectId}`, a])
-        ).values()
-      );
-
-      if (uniqueAssignments.length > 0) {
-        await prisma.teacherAssignment.createMany({
-          data: uniqueAssignments.map((a) => ({
-            teacherId,
-            className: a.className,
-            subjectId: a.subjectId,
-          })),
-          skipDuplicates: true,
-        });
-      }
-    }
+    // Atomic replacement of profile + assignments so an error never wipes existing assignments
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: teacherId },
+        data: updateData,
+      }),
+      ...(uniqueAssignments !== undefined
+        ? [
+            prisma.teacherAssignment.deleteMany({ where: { teacherId } }),
+            ...(uniqueAssignments.length > 0
+              ? [
+                  prisma.teacherAssignment.createMany({
+                    data: uniqueAssignments.map((a) => ({
+                      teacherId,
+                      className: a.className,
+                      subjectId: a.subjectId,
+                    })),
+                    skipDuplicates: true,
+                  }),
+                ]
+              : []),
+          ]
+        : []),
+    ]);
 
     const updated = await prisma.user.findUnique({
       where: { id: teacherId },

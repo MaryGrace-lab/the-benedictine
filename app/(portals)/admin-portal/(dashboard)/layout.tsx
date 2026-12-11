@@ -22,6 +22,7 @@ const ADMIN_NAV: PortalNavItem[] = [
   { href: "/admin-portal/results/bulk-upload", label: "Bulk Results", icon: "bulk-upload", exact: true, group: "Results" },
   { href: "/admin-portal/results/edit", label: "Edit Results", icon: "edit-results", exact: true, group: "Results" },
   { href: "/admin-portal/sessions", label: "Sessions", icon: "sessions", exact: true, group: "Administration" },
+  { href: "/admin-portal/subjects", label: "Subjects", icon: "subjects", exact: true, group: "Administration" },
   { href: "/admin-portal/teachers", label: "Teachers", icon: "teachers", exact: true, group: "Administration" },
   { href: "/admin-portal/admission", label: "Admissions", icon: "admissions", group: "Administration" },
   { href: "/admin-portal/settings", label: "Settings", icon: "settings", exact: true, group: "Account" },

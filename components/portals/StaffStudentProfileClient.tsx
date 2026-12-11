@@ -8,6 +8,8 @@ import {
   BookOpen,
   FilePenLine,
   FileText,
+  KeyRound,
+  Loader2,
   Phone,
   TrendingUp,
   User,
@@ -23,9 +25,13 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -33,6 +39,7 @@ import {
   ReportCardView,
   type ReportCardData,
 } from "@/components/portals/ReportCardView";
+import StudentCard from "@/components/ui/StudentCard";
 import { formatTerm, formatStream, formatScore } from "@/lib/constants";
 import { calculateGrade } from "@/lib/grading";
 
@@ -81,13 +88,29 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportData, setReportData] = useState<ReportCardData | null>(null);
 
-  const validAverages = history
-    .map((h) => h.percentageAvg)
-    .filter((v): v is number => v !== null && v !== undefined);
+  // Admin credential reset state
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetPasswordFlag, setResetPasswordFlag] = useState(true);
+  const [resetPinFlag, setResetPinFlag] = useState(true);
+  const [resetting, setResetting] = useState(false);
+  const [newCredentials, setNewCredentials] = useState<{
+    password: string | null;
+    pin: string | null;
+  } | null>(null);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
 
+  const completedHistory = history.filter(
+    (h) =>
+      (h.totalCumulative ?? 0) > 0 &&
+      h.percentageAvg !== null &&
+      h.percentageAvg !== undefined
+  );
+
+  const validAverages = completedHistory.map((h) => h.percentageAvg as number);
   const bestAvg =
     validAverages.length > 0 ? Math.max(...validAverages) : null;
-  const latestAvg = history.length > 0 ? history[0].percentageAvg : null;
+  const latestAvg =
+    completedHistory.length > 0 ? completedHistory[0].percentageAvg : null;
 
   const openReportCard = async (sessionId: string) => {
     setReportModalOpen(true);
@@ -116,6 +139,36 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
     }
   };
 
+  const handleResetCredentials = async () => {
+    if (!resetPasswordFlag && !resetPinFlag) {
+      toast.error("Select at least Password or Result PIN to reset.");
+      return;
+    }
+    setResetting(true);
+    try {
+      const res = await fetch("/api/students/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: student.studentId,
+          resetPassword: resetPasswordFlag,
+          resetPin: resetPinFlag,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Could not reset credentials");
+        return;
+      }
+      setNewCredentials(data.credentials);
+      toast.success(data.message || "Credentials reset");
+    } catch {
+      toast.error("Network error while resetting credentials");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -126,6 +179,23 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
           </Link>
         </Button>
         <div className="flex flex-wrap gap-2">
+          {role === "ADMIN" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                setNewCredentials(null);
+                setResetPasswordFlag(true);
+                setResetPinFlag(true);
+                setResetModalOpen(true);
+              }}
+            >
+              <KeyRound className="h-4 w-4" />
+              Reset Password / PIN
+            </Button>
+          )}
           <Button asChild size="sm" className="gap-1.5">
             <Link
               href={`${portalPrefix}/results/upload?studentId=${encodeURIComponent(student.studentId)}`}
@@ -159,10 +229,12 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
                 <span className="font-mono text-muted-foreground">
                   Card ID: {student.studentId}
                 </span>
-                {student.schoolId && (
+                {student.schoolId ? (
                   <span className="font-mono text-muted-foreground">
                     · School ID: {student.schoolId}
                   </span>
+                ) : (
+                  <Badge variant="destructive">Missing School ID</Badge>
                 )}
               </div>
             </div>
@@ -248,10 +320,15 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
             </div>
           ) : (
             history.map((item) => {
-              const grade =
-                item.percentageAvg !== null && item.percentageAvg !== undefined
-                  ? calculateGrade(item.percentageAvg)
-                  : null;
+              const hasCompletedScores =
+                (item.totalCumulative ?? 0) > 0 &&
+                item.percentageAvg !== null &&
+                item.percentageAvg !== undefined;
+              const grade = hasCompletedScores
+                ? calculateGrade(item.percentageAvg as number)
+                : null;
+              const canEditRow = role === "ADMIN" || item.session.isActive;
+
               return (
                 <div
                   key={item.sessionId}
@@ -266,8 +343,9 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
                         <Badge variant="success">Active</Badge>
                       )}
                       <Badge variant={gradeBadgeVariant(grade)}>
-                        {formatScore(item.percentageAvg, "%")}
-                        {grade ? ` (${grade})` : ""}
+                        {hasCompletedScores
+                          ? `${formatScore(item.percentageAvg, "%")}${grade ? ` (${grade})` : ""}`
+                          : "In Progress"}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -294,14 +372,16 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
                       <FileText className="h-3.5 w-3.5" />
                       View Report Card
                     </Button>
-                    <Button asChild size="sm" variant="outline" className="gap-1.5">
-                      <Link
-                        href={`${portalPrefix}/results/edit?studentId=${encodeURIComponent(student.studentId)}&sessionId=${encodeURIComponent(item.sessionId)}`}
-                      >
-                        <FilePenLine className="h-3.5 w-3.5" />
-                        Edit
-                      </Link>
-                    </Button>
+                    {canEditRow && (
+                      <Button asChild size="sm" variant="outline" className="gap-1.5">
+                        <Link
+                          href={`${portalPrefix}/results/edit?studentId=${encodeURIComponent(student.studentId)}&sessionId=${encodeURIComponent(item.sessionId)}`}
+                        >
+                          <FilePenLine className="h-3.5 w-3.5" />
+                          Edit
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -323,6 +403,158 @@ export function StaffStudentProfileClient({ role, student, history }: Props) {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      {/* Admin Credential Reset & Reprint Card Dialog */}
+      {role === "ADMIN" && (
+        <Dialog
+          open={resetModalOpen}
+          onOpenChange={(open) => !resetting && setResetModalOpen(open)}
+        >
+          <DialogContent className={newCredentials ? "max-w-2xl" : "max-w-md"}>
+            <DialogHeader>
+              <DialogTitle>
+                {newCredentials
+                  ? "Updated Student Credentials"
+                  : "Reset Student Password / Result PIN"}
+              </DialogTitle>
+              <DialogDescription>
+                {newCredentials
+                  ? "Save, print, or download these credentials now — passwords and PINs are hashed immediately and cannot be viewed again."
+                  : `Regenerate login credentials for ${student.firstName} ${student.lastName} (${student.studentId}).`}
+              </DialogDescription>
+            </DialogHeader>
+
+            {!newCredentials ? (
+              <div className="space-y-4 py-2">
+                <div className="flex items-start gap-3 rounded-xl border border-border p-3.5">
+                  <Checkbox
+                    id="reset-pw-check"
+                    checked={resetPasswordFlag}
+                    onCheckedChange={(v) => setResetPasswordFlag(Boolean(v))}
+                    disabled={resetting}
+                  />
+                  <div className="space-y-0.5">
+                    <Label
+                      htmlFor="reset-pw-check"
+                      className="text-sm font-semibold cursor-pointer"
+                    >
+                      Generate New Portal Password
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Replaces the current login password with a fresh 10-character
+                      unambiguous password.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-xl border border-border p-3.5">
+                  <Checkbox
+                    id="reset-pin-check"
+                    checked={resetPinFlag}
+                    onCheckedChange={(v) => setResetPinFlag(Boolean(v))}
+                    disabled={resetting}
+                  />
+                  <div className="space-y-0.5">
+                    <Label
+                      htmlFor="reset-pin-check"
+                      className="text-sm font-semibold cursor-pointer"
+                    >
+                      Generate New 6-Digit Result PIN
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Invalidates the previous Result PIN and issues a new 6-digit
+                      PIN for viewing report cards.
+                    </p>
+                  </div>
+                </div>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setResetModalOpen(false)}
+                    disabled={resetting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleResetCredentials}
+                    disabled={resetting || (!resetPasswordFlag && !resetPinFlag)}
+                    className="gap-1.5"
+                  >
+                    {resetting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="h-4 w-4" />
+                    )}
+                    Reset Now
+                  </Button>
+                </DialogFooter>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-success/30 bg-success/10 p-4 text-sm">
+                  {newCredentials.password && (
+                    <div>
+                      <p className="text-xs text-muted-foreground uppercase font-medium">
+                        New Password
+                      </p>
+                      <p className="font-mono font-bold text-foreground mt-0.5 select-all">
+                        {newCredentials.password}
+                      </p>
+                    </div>
+                  )}
+                  {newCredentials.pin && (
+                    <div>
+                      <p className="text-xs text-muted-foreground uppercase font-medium">
+                        New Result PIN
+                      </p>
+                      <p className="font-mono font-bold text-foreground mt-0.5 select-all">
+                        {newCredentials.pin}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {newCredentials.password && newCredentials.pin && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full gap-1.5"
+                    onClick={() => setCardModalOpen(true)}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    Open Printable Student Card
+                  </Button>
+                )}
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    onClick={() => setResetModalOpen(false)}
+                  >
+                    Done
+                  </Button>
+                </DialogFooter>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {role === "ADMIN" && newCredentials?.password && newCredentials?.pin && (
+        <StudentCard
+          isOpen={cardModalOpen}
+          onClose={() => setCardModalOpen(false)}
+          studentName={`${student.firstName} ${student.lastName}`}
+          studentId={student.studentId}
+          schoolId={student.schoolId || null}
+          password={newCredentials.password}
+          pin={newCredentials.pin}
+          studentClass={student.class}
+        />
+      )}
     </div>
   );
 }

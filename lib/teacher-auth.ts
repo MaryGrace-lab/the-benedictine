@@ -159,18 +159,22 @@ export type PortalStaffActor =
 
 /**
  * Resolves the active Admin or Teacher actor.
- * Checks Admin before Teacher so an Admin with a stale teacher cookie is never downgraded.
- * Optional `preferRole` lets teacher-portal endpoints resolve the teacher session explicitly.
+ * - When `preferRole` is explicitly specified ("ADMIN" or "TEACHER"), resolves
+ *   STRICTLY that role so an expired Teacher cookie never escalates to an Admin
+ *   session (and an expired Admin cookie never downgrades to a Teacher session).
+ * - When `preferRole` is omitted, checks Admin before Teacher.
  */
 export async function resolveStaffActor(
   preferRole?: "ADMIN" | "TEACHER"
 ): Promise<PortalStaffActor | null> {
   if (preferRole === "TEACHER") {
     const teacher = await getAuthenticatedTeacher();
-    if (teacher) return { kind: "TEACHER", teacher };
+    return teacher ? { kind: "TEACHER", teacher } : null;
+  }
+
+  if (preferRole === "ADMIN") {
     const admin = await getAuthenticatedAdmin();
-    if (admin) return { kind: "ADMIN", ...admin };
-    return null;
+    return admin ? { kind: "ADMIN", ...admin } : null;
   }
 
   const admin = await getAuthenticatedAdmin();
@@ -226,16 +230,20 @@ export function getTeacherAllowedSubjectIds(
 export function isSubjectValidForStudent(
   subject: { level: string; stream: string | null },
   studentClass: string,
-  studentType: string | null
+  studentType: string | null,
+  options?: { allowLegacySss1?: boolean }
 ): boolean {
-  const isSSS = studentClass.toUpperCase().startsWith("SSS");
+  const isSSS = studentClass.trim().toUpperCase().startsWith("SS");
   const expectedLevel = isSSS ? "SSS" : "JSS";
   if (subject.level !== expectedLevel) return false;
 
   if (!isSSS) return true;
 
-  // SSS 1 has its own catalogue (stream "SSS1"); legacy SSS rows stay valid for history
-  if (isSss1Class(studentClass)) return true;
+  // SSS 1 uses the SSS 1 subject group ("SSS1"); legacy rows remain valid only for historical records
+  if (isSss1Class(studentClass)) {
+    return options?.allowLegacySss1 ? true : subject.stream === SSS1_STREAM;
+  }
+
   // SSS 1 catalogue subjects are never valid for SSS 2 / SSS 3
   if (subject.stream === SSS1_STREAM) return false;
 

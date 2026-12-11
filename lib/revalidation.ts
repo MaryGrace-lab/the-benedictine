@@ -16,6 +16,7 @@ export function revalidateStudentPortal(studentId?: string) {
 export function revalidateTeacherPortal() {
   revalidatePath("/teacher-portal/dashboard");
   revalidatePath("/teacher-portal/students");
+  revalidatePath("/teacher-portal/students/[...studentId]", "page");
   revalidatePath("/teacher-portal/results/upload");
   revalidatePath("/teacher-portal/results/bulk-upload");
   revalidatePath("/teacher-portal/results/edit");
@@ -24,8 +25,11 @@ export function revalidateTeacherPortal() {
 export function revalidateAdminPortal() {
   revalidatePath("/admin-portal/dashboard");
   revalidatePath("/admin-portal/students");
+  revalidatePath("/admin-portal/students/[...studentId]", "page");
   revalidatePath("/admin-portal/teachers");
+  revalidatePath("/admin-portal/subjects");
   revalidatePath("/admin-portal/sessions");
+  revalidatePath("/admin-portal/admission");
   revalidatePath("/admin-portal/results/upload");
   revalidatePath("/admin-portal/results/bulk-upload");
   revalidatePath("/admin-portal/results/edit");

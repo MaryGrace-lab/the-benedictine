@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getStudentFromSession } from "@/lib/jwt";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function StudentPortalIndexPage() {
-  const studentId = await getStudentFromSession();
-  if (studentId) {
+  const student = await getAuthenticatedStudent();
+  if (student) {
     redirect("/student-portal/dashboard");
   }
   redirect("/student-portal/login");

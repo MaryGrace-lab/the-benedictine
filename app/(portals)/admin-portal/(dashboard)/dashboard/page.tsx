@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
-import { SCHOOL_CLASSES } from "@/lib/constants";
+import { SCHOOL_CLASSES, GRADUATED_CLASS } from "@/lib/constants";
 import DashboardClient from "./DashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function AdminDashboardPage() {
     classCounts,
     recentSummaries,
   ] = await Promise.all([
-    prisma.student.count(),
+    prisma.student.count({ where: { class: { not: GRADUATED_CLASS } } }),
     prisma.user.count({ where: { role: "TEACHER" } }),
     prisma.academicSession.findFirst({
       where: { isActive: true },
@@ -27,6 +27,7 @@ export default async function AdminDashboardPage() {
     }),
     prisma.student.groupBy({
       by: ["class"],
+      where: { class: { not: GRADUATED_CLASS } },
       _count: { id: true },
     }),
     prisma.resultSummary.findMany({
@@ -64,7 +65,10 @@ export default async function AdminDashboardPage() {
   if (activeSession) {
     const [activeSummaries, pending] = await Promise.all([
       prisma.resultSummary.findMany({
-        where: { sessionId: activeSession.id },
+        where: {
+          sessionId: activeSession.id,
+          student: { class: { not: GRADUATED_CLASS } },
+        },
         select: {
           studentId: true,
           student: { select: { class: true } },
@@ -72,6 +76,7 @@ export default async function AdminDashboardPage() {
       }),
       prisma.student.findMany({
         where: {
+          class: { not: GRADUATED_CLASS },
           resultSummaries: {
             none: { sessionId: activeSession.id },
           },
@@ -116,7 +121,10 @@ export default async function AdminDashboardPage() {
     sessionId: r.session.id,
     sessionYear: r.session.year,
     sessionTerm: r.session.term,
-    percentageAvg: r.percentageAvg,
+    percentageAvg:
+      (r.totalCumulative ?? 0) > 0 && r.percentageAvg !== null
+        ? r.percentageAvg
+        : null,
     uploadedByName: r.uploadedBy?.name ?? "Staff",
     uploadedByRole: r.uploadedBy?.role ?? null,
     updatedAt: r.updatedAt.toISOString(),

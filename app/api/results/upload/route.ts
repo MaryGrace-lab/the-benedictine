@@ -1,7 +1,8 @@
 // app/api/results/upload/route.ts
 // Result Upload & Edit API — Admin & Teacher
-// Enforces DB-verified class & subject scoping, role-based report card field restrictions,
-// clean summary recomputation across all teachers' subjects, and immediate cache revalidation.
+// Enforces DB-verified class & subject scoping, active-session lock for Teachers,
+// role-based report card field restrictions, attendance bounds, clean deletion of cleared
+// scores/behaviour/attendance, class snapshots on ResultSummary, and immediate revalidation.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -25,6 +26,47 @@ const EvaluationEnum = z.enum([
   "BELOW_AVERAGE",
   "POOR",
 ]);
+
+const AttendanceSchema = z
+  .object({
+    schoolOpened: z.number().int().min(0).nullable(),
+    schoolPresent: z.number().int().min(0).nullable(),
+    sportOpened: z.number().int().min(0).nullable(),
+    sportPresent: z.number().int().min(0).nullable(),
+    othersOpened: z.number().int().min(0).nullable(),
+    othersPresent: z.number().int().min(0).nullable(),
+    organizedActivitiesOpened: z.number().int().min(0).nullable(),
+    organizedActivitiesPresent: z.number().int().min(0).nullable(),
+    remark: z.string().nullable(),
+  })
+  .refine(
+    (a) =>
+      a.schoolOpened === null ||
+      a.schoolPresent === null ||
+      a.schoolPresent <= a.schoolOpened,
+    { message: "School days present cannot exceed school days opened." }
+  )
+  .refine(
+    (a) =>
+      a.sportOpened === null ||
+      a.sportPresent === null ||
+      a.sportPresent <= a.sportOpened,
+    { message: "Sport days present cannot exceed sport days opened." }
+  )
+  .refine(
+    (a) =>
+      a.othersOpened === null ||
+      a.othersPresent === null ||
+      a.othersPresent <= a.othersOpened,
+    { message: "Other activities present cannot exceed days opened." }
+  )
+  .refine(
+    (a) =>
+      a.organizedActivitiesOpened === null ||
+      a.organizedActivitiesPresent === null ||
+      a.organizedActivitiesPresent <= a.organizedActivitiesOpened,
+    { message: "Organized activities present cannot exceed days opened." }
+  );
 
 const ResultUploadSchema = z.object({
   studentId: z.string().min(1, "Student is required"),
@@ -54,19 +96,7 @@ const ResultUploadSchema = z.object({
       manipulativeSkill: RatingEnum.nullable(),
     })
     .optional(),
-  attendance: z
-    .object({
-      schoolOpened: z.number().int().min(0).nullable(),
-      schoolPresent: z.number().int().min(0).nullable(),
-      sportOpened: z.number().int().min(0).nullable(),
-      sportPresent: z.number().int().min(0).nullable(),
-      othersOpened: z.number().int().min(0).nullable(),
-      othersPresent: z.number().int().min(0).nullable(),
-      organizedActivitiesOpened: z.number().int().min(0).nullable(),
-      organizedActivitiesPresent: z.number().int().min(0).nullable(),
-      remark: z.string().nullable(),
-    })
-    .optional(),
+  attendance: AttendanceSchema.optional(),
   noInClass: z.number().int().min(0).nullable().optional(),
   evaluation: EvaluationEnum.nullable().optional(),
   classTeacherComment: z.string().nullable().optional(),
@@ -84,9 +114,12 @@ export async function POST(req: Request) {
     const validation = ResultUploadSchema.safeParse(body);
 
     if (!validation.success) {
+      const firstIssue = validation.error.issues[0]?.message;
       return NextResponse.json(
         {
-          error: "Validation failed. Please check all score ranges (Tests 0–20, Exam 0–60).",
+          error:
+            firstIssue ||
+            "Validation failed. Please check score ranges (Tests 0–20, Exam 0–60) and attendance values.",
           details: validation.error.flatten().fieldErrors,
         },
         { status: 400 }
@@ -100,17 +133,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const student = await prisma.student.findUnique({
-      where: { studentId: data.studentId },
-      select: {
-        id: true,
-        studentId: true,
-        firstName: true,
-        lastName: true,
-        class: true,
-        studentType: true,
-      },
-    });
+    const [student, session] = await Promise.all([
+      prisma.student.findUnique({
+        where: { studentId: data.studentId },
+        select: {
+          id: true,
+          studentId: true,
+          firstName: true,
+          lastName: true,
+          class: true,
+          studentType: true,
+        },
+      }),
+      prisma.academicSession.findUnique({
+        where: { id: data.sessionId },
+      }),
+    ]);
 
     if (!student) {
       return NextResponse.json(
@@ -119,11 +157,27 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!session) {
+      return NextResponse.json(
+        { error: "Academic session not found" },
+        { status: 404 }
+      );
+    }
+
     const isAdmin = actor.kind === "ADMIN";
     const actorUserId = isAdmin ? actor.userId : actor.teacher.userId;
 
-    // ── Teacher class authorization (verified against live DB) ──
+    // ── Teacher active-session & class authorization (verified against live DB) ──
     if (!isAdmin) {
+      if (!session.isActive) {
+        return NextResponse.json(
+          {
+            error:
+              "This academic session is closed. Only an Administrator can edit past session results.",
+          },
+          { status: 403 }
+        );
+      }
       if (!teacherCanAccessClass(actor.teacher, student.class)) {
         return NextResponse.json(
           {
@@ -134,16 +188,13 @@ export async function POST(req: Request) {
       }
     }
 
-    const session = await prisma.academicSession.findUnique({
-      where: { id: data.sessionId },
+    // Load existing recorded subjects for (student, session) so historical/archived/pre-promotion
+    // subjects remain editable & clearable on past terms
+    const existingResultRows = await prisma.result.findMany({
+      where: { studentId: student.id, sessionId: data.sessionId },
+      select: { subjectId: true },
     });
-
-    if (!session) {
-      return NextResponse.json(
-        { error: "Academic session not found" },
-        { status: 404 }
-      );
-    }
+    const existingSubjectIdSet = new Set(existingResultRows.map((r) => r.subjectId));
 
     // ── Validate submitted subjects against DB & teacher's subject assignments ──
     const submittedSubjectIds = Array.from(
@@ -168,7 +219,13 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-        if (!isSubjectValidForStudent(subject, student.class, student.studentType)) {
+
+        const isHistoricalExisting = existingSubjectIdSet.has(subjectId);
+        if (
+          !isHistoricalExisting &&
+          (!subject.isActive ||
+            !isSubjectValidForStudent(subject, student.class, student.studentType))
+        ) {
           return NextResponse.json(
             {
               error: `Subject "${subject.name}" is not valid for ${student.class}${student.studentType ? ` (${student.studentType})` : ""}.`,
@@ -176,6 +233,7 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
+
         if (allowedSubjectIds !== null && !allowedSubjectIds.has(subjectId)) {
           return NextResponse.json(
             {
@@ -257,7 +315,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // ── Save social behaviour (Admin or Homeroom Class Teacher only) ──
+    // ── Save or clear social behaviour (Admin or Homeroom Class Teacher only) ──
     if (canEditHomeroom && data.socialBehaviour) {
       const hasAnyRating = Object.values(data.socialBehaviour).some(
         (v) => v !== null
@@ -284,10 +342,14 @@ export async function POST(req: Request) {
             ...behaviourScores,
           },
         });
+      } else {
+        await prisma.socialBehaviour.deleteMany({
+          where: { studentId: student.id, sessionId: data.sessionId },
+        });
       }
     }
 
-    // ── Save attendance (Admin or Homeroom Class Teacher only) ──
+    // ── Save or clear attendance (Admin or Homeroom Class Teacher only) ──
     if (canEditHomeroom && data.attendance) {
       const hasAnyAttendance = Object.values(data.attendance).some(
         (v) => v !== null && v !== ""
@@ -307,6 +369,10 @@ export async function POST(req: Request) {
             ...data.attendance,
           },
         });
+      } else {
+        await prisma.attendance.deleteMany({
+          where: { studentId: student.id, sessionId: data.sessionId },
+        });
       }
     }
 
@@ -320,16 +386,6 @@ export async function POST(req: Request) {
       allStudentResults.map((r) => r.total)
     );
 
-    const existingSummary = await prisma.resultSummary.findUnique({
-      where: {
-        studentId_sessionId: {
-          studentId: student.id,
-          sessionId: data.sessionId,
-        },
-      },
-    });
-
-    // Role-scoped summary field merges (preserve existing values when caller cannot edit them)
     const homeroomUpdates = canEditHomeroom
       ? {
           ...(data.noInClass !== undefined ? { noInClass: data.noInClass } : {}),
@@ -372,12 +428,18 @@ export async function POST(req: Request) {
         percentageAvg: summary.percentageAvg,
         remark: summary.remark,
         uploadedById: actorUserId,
+        // Keep class snapshot fresh while session is active; preserve historical snapshot on closed sessions
+        ...(session.isActive
+          ? { studentClass: student.class, studentType: student.studentType }
+          : {}),
         ...homeroomUpdates,
         ...adminUpdates,
       },
       create: {
         studentId: student.id,
         sessionId: data.sessionId,
+        studentClass: student.class,
+        studentType: student.studentType,
         totalCumulative: summary.totalCumulative,
         totalScore: summary.totalScore,
         percentageAvg: summary.percentageAvg,
@@ -388,22 +450,12 @@ export async function POST(req: Request) {
         classTeacherComment: canEditHomeroom
           ? (data.classTeacherComment ?? null)
           : null,
-        nextTermFees: isAdmin
-          ? (data.nextTermFees ?? existingSummary?.nextTermFees ?? null)
-          : null,
-        outstandingFees: isAdmin
-          ? (data.outstandingFees ?? existingSummary?.outstandingFees ?? null)
-          : null,
-        books: isAdmin ? (data.books ?? existingSummary?.books ?? null) : null,
-        nextTermBegins: isAdmin
-          ? (data.nextTermBegins ?? existingSummary?.nextTermBegins ?? null)
-          : null,
-        headTeacherComment: isAdmin
-          ? (data.headTeacherComment ?? existingSummary?.headTeacherComment ?? null)
-          : null,
-        parentName: isAdmin
-          ? (data.parentName ?? existingSummary?.parentName ?? null)
-          : null,
+        nextTermFees: isAdmin ? (data.nextTermFees ?? null) : null,
+        outstandingFees: isAdmin ? (data.outstandingFees ?? null) : null,
+        books: isAdmin ? (data.books ?? null) : null,
+        nextTermBegins: isAdmin ? (data.nextTermBegins ?? null) : null,
+        headTeacherComment: isAdmin ? (data.headTeacherComment ?? null) : null,
+        parentName: isAdmin ? (data.parentName ?? null) : null,
       },
     });
 
@@ -415,6 +467,7 @@ export async function POST(req: Request) {
       student: `${student.firstName} ${student.lastName}`,
       summary: {
         subjectsProcessed: savedCount,
+        subjectsCleared: deletedCount,
         totalSubjectsRecorded: allStudentResults.length,
         calculatedAverage: resultSummaryRecord.percentageAvg,
         systemRemark: resultSummaryRecord.remark,

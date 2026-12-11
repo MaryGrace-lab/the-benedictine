@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
 type Props = {
-  role: "student" | "admin" | "teacher";
+  role: "admin" | "teacher";
   redirectTo: string;
 };
 
@@ -24,20 +24,25 @@ export default function ChangePasswordForm({ role, redirectTo }: Props) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [csrfToken, setCsrfToken] = useState("");
 
-  useEffect(() => {
-    async function fetchCsrf() {
-      try {
-        const res = await fetch("/api/auth/csrf-token", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
+  const fetchFreshCsrf = useCallback(async (): Promise<string> => {
+    try {
+      const res = await fetch("/api/auth/csrf-token", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.token === "string") {
           setCsrfToken(data.token);
+          return data.token;
         }
-      } catch {
-        // non-fatal
       }
+    } catch {
+      // non-fatal
     }
-    fetchCsrf();
+    return "";
   }, []);
+
+  useEffect(() => {
+    fetchFreshCsrf();
+  }, [fetchFreshCsrf]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,8 +61,19 @@ export default function ChangePasswordForm({ role, redirectTo }: Props) {
       return;
     }
 
-    if (trimmedNew.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    if (trimmedNew.length < 8 || trimmedNew.length > 72) {
+      toast.error("Password must be between 8 and 72 characters");
+      return;
+    }
+
+    if (
+      !/[A-Z]/.test(trimmedNew) ||
+      !/[a-z]/.test(trimmedNew) ||
+      !/[0-9]/.test(trimmedNew)
+    ) {
+      toast.error(
+        "Password must include at least one uppercase letter, one lowercase letter, and one number"
+      );
       return;
     }
 
@@ -69,28 +85,35 @@ export default function ChangePasswordForm({ role, redirectTo }: Props) {
     setLoading(true);
 
     try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (csrfToken) {
-        headers["x-csrf-token"] = csrfToken;
-      }
+      const submitWithToken = async (token: string) =>
+        fetch("/api/auth/change-password", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { "x-csrf-token": token } : {}),
+          },
+          body: JSON.stringify({
+            currentPassword: trimmedCurrent,
+            newPassword: trimmedNew,
+            role,
+          }),
+        });
 
-      const res = await fetch("/api/auth/change-password", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          currentPassword: trimmedCurrent,
-          newPassword: trimmedNew,
-          role,
-        }),
-      });
+      const activeToken = csrfToken || (await fetchFreshCsrf());
+      let res = await submitWithToken(activeToken);
+
+      // Transparently retry once if the 1-hour CSRF token expired while the tab stayed open
+      if (res.status === 403) {
+        const refreshed = await fetchFreshCsrf();
+        if (refreshed) {
+          res = await submitWithToken(refreshed);
+        }
+      }
 
       const data = await res.json();
 
       if (res.ok) {
         toast.success("Password updated! Signing you out to log in again...");
-        await fetch(`/api/auth/${role}-logout`, { method: "POST" });
         router.push(redirectTo);
         router.refresh();
       } else {

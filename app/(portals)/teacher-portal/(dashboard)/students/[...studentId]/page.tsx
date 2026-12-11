@@ -5,6 +5,7 @@ import {
   teacherCanAccessClass,
 } from "@/lib/teacher-auth";
 import { StaffStudentProfileClient } from "@/components/portals/StaffStudentProfileClient";
+import { compareSessionsDesc } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -44,12 +45,13 @@ export default async function TeacherStudentProfilePage({
     redirect("/teacher-portal/students");
   }
 
-  const [summaries, counts] = await Promise.all([
+  const [rawSummaries, counts] = await Promise.all([
     prisma.resultSummary.findMany({
       where: { studentId: student.id },
-      orderBy: { updatedAt: "desc" },
       include: {
-        session: { select: { id: true, year: true, term: true, isActive: true } },
+        session: {
+          select: { id: true, year: true, term: true, isActive: true, createdAt: true },
+        },
         uploadedBy: { select: { name: true } },
       },
     }),
@@ -59,6 +61,9 @@ export default async function TeacherStudentProfilePage({
       _count: { id: true },
     }),
   ]);
+  const summaries = [...rawSummaries].sort((a, b) =>
+    compareSessionsDesc(a.session, b.session)
+  );
   const countsMap = new Map(counts.map((c) => [c.sessionId, c._count.id]));
 
   return (

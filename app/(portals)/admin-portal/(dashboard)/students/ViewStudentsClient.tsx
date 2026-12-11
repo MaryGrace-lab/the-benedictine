@@ -51,11 +51,19 @@ import {
 } from "@/components/ui/table";
 import EditStudentModal, { type EditableStudent } from "@/components/ui/EditStudentModal";
 import DeleteConfirmModal from "@/components/ui/DeleteConfirmModal";
-import { SCHOOL_CLASSES, formatStream, formatTerm, formatScore } from "@/lib/constants";
+import {
+  ALL_STUDENT_CLASSES,
+  STUDENT_STREAMS,
+  requiresStream,
+  formatStream,
+  formatTerm,
+  formatScore,
+} from "@/lib/constants";
 
 export interface StudentListItem {
   id: string;
   studentId: string;
+  schoolId?: string | null;
   firstName: string;
   lastName: string;
   gender?: string | null;
@@ -93,6 +101,7 @@ export default function ViewStudentsClient({
   const [deleteTarget, setDeleteTarget] = useState<StudentListItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [promoteTargetClass, setPromoteTargetClass] = useState<string>("JSS 2");
+  const [promoteStream, setPromoteStream] = useState<string>("KEEP");
   const [promoting, setPromoting] = useState(false);
 
   // Always sync with refreshed server props
@@ -162,11 +171,15 @@ export default function ViewStudentsClient({
     paginatedStudents.every((s) => selectedIds.has(s.studentId));
 
   const toggleSelectAll = () => {
-    if (allVisibleSelected) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(paginatedStudents.map((s) => s.studentId)));
-    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const s of paginatedStudents) next.delete(s.studentId);
+      } else {
+        for (const s of paginatedStudents) next.add(s.studentId);
+      }
+      return next;
+    });
   };
 
   const toggleSelectOne = (studentId: string) => {
@@ -188,6 +201,9 @@ export default function ViewStudentsClient({
         body: JSON.stringify({
           studentIds: Array.from(selectedIds),
           targetClass: promoteTargetClass,
+          ...(requiresStream(promoteTargetClass) && promoteStream !== "KEEP"
+            ? { studentType: promoteStream }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -288,7 +304,7 @@ export default function ViewStudentsClient({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Classes</SelectItem>
-                  {SCHOOL_CLASSES.map((cls) => (
+                  {ALL_STUDENT_CLASSES.map((cls) => (
                     <SelectItem key={cls} value={cls}>
                       {cls}
                     </SelectItem>
@@ -320,19 +336,40 @@ export default function ViewStudentsClient({
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   value={promoteTargetClass}
-                  onValueChange={setPromoteTargetClass}
+                  onValueChange={(val) => {
+                    setPromoteTargetClass(val);
+                    if (!requiresStream(val)) setPromoteStream("KEEP");
+                  }}
                 >
-                  <SelectTrigger className="w-32 h-8 text-xs">
+                  <SelectTrigger className="w-36 h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SCHOOL_CLASSES.map((cls) => (
+                    {ALL_STUDENT_CLASSES.map((cls) => (
                       <SelectItem key={cls} value={cls}>
                         {cls}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {requiresStream(promoteTargetClass) && (
+                  <Select
+                    value={promoteStream}
+                    onValueChange={setPromoteStream}
+                  >
+                    <SelectTrigger className="w-40 h-8 text-xs">
+                      <SelectValue placeholder="Stream" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="KEEP">Keep existing stream</SelectItem>
+                      {STUDENT_STREAMS.map((st) => (
+                        <SelectItem key={st} value={st}>
+                          Set: {formatStream(st)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button

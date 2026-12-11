@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { hasResultsUnlock } from "@/lib/jwt";
 import { getAuthenticatedStudent } from "@/lib/teacher-auth";
-import { formatTerm } from "@/lib/constants";
+import { formatTerm, compareSessionsDesc } from "@/lib/constants";
 import StudentDashboardClient from "./StudentDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -12,44 +13,56 @@ export default async function StudentDashboardPage() {
     redirect("/student-portal/login");
   }
 
-  const [activeSession, resultSummaries] = await Promise.all([
+  const [activeSession, rawSummaries, isResultsUnlocked] = await Promise.all([
     prisma.academicSession.findFirst({
       where: { isActive: true },
       select: { id: true, year: true, term: true },
     }),
     prisma.resultSummary.findMany({
       where: { studentId: student.id },
-      orderBy: { updatedAt: "desc" },
       include: {
-        session: { select: { id: true, year: true, term: true, isActive: true } },
+        session: {
+          select: { id: true, year: true, term: true, isActive: true, createdAt: true },
+        },
       },
     }),
+    hasResultsUnlock(student.studentId),
   ]);
 
-  // Prefer active session's result, otherwise fall back gracefully to the most recent compiled term
+  // Sort chronologically by academic year & term (newest first), never by updatedAt
+  const resultSummaries = [...rawSummaries].sort((a, b) =>
+    compareSessionsDesc(a.session, b.session)
+  );
+
   const activeTermResult = activeSession
     ? resultSummaries.find((r) => r.sessionId === activeSession.id) ?? null
     : null;
   const featuredSummary = activeTermResult ?? resultSummaries[0] ?? null;
 
   const validAverages = resultSummaries
-    .map((r) => r.percentageAvg)
-    .filter((v): v is number => v !== null && v !== undefined);
+    .filter((r) => (r.totalCumulative ?? 0) > 0 && r.percentageAvg !== null)
+    .map((r) => r.percentageAvg as number);
   const bestAverage =
-    validAverages.length > 0 ? Math.max(...validAverages) : null;
+    isResultsUnlocked && validAverages.length > 0
+      ? Math.max(...validAverages)
+      : null;
 
   const notifications = resultSummaries.slice(0, 5).map((r) => {
     const isUpdate =
       r.updatedAt.getTime() - r.createdAt.getTime() > 5 * 60 * 1000;
+    const hasCompletedScores = (r.totalCumulative ?? 0) > 0;
     return {
       id: r.id,
       sessionId: r.session.id,
       type: isUpdate ? ("updated" as const) : ("new" as const),
       sessionLabel: `${r.session.year} · ${formatTerm(r.session.term)}`,
-      average: r.percentageAvg,
+      average: isResultsUnlocked && hasCompletedScores ? r.percentageAvg : null,
       timestamp: r.updatedAt.toISOString(),
     };
   });
+
+  const featuredHasScores =
+    featuredSummary !== null && (featuredSummary.totalCumulative ?? 0) > 0;
 
   return (
     <StudentDashboardClient
@@ -61,6 +74,7 @@ export default async function StudentDashboardPage() {
         studentType: student.studentType,
       }}
       activeSession={activeSession}
+      isResultsUnlocked={isResultsUnlocked}
       featuredResult={
         featuredSummary
           ? {
@@ -69,10 +83,19 @@ export default async function StudentDashboardPage() {
               isActiveTerm: Boolean(
                 activeSession && featuredSummary.sessionId === activeSession.id
               ),
-              percentageAvg: featuredSummary.percentageAvg,
-              remark: featuredSummary.remark,
-              totalScore: featuredSummary.totalScore,
-              totalCumulative: featuredSummary.totalCumulative,
+              percentageAvg:
+                isResultsUnlocked && featuredHasScores
+                  ? featuredSummary.percentageAvg
+                  : null,
+              remark: isResultsUnlocked ? featuredSummary.remark : null,
+              totalScore:
+                isResultsUnlocked && featuredHasScores
+                  ? featuredSummary.totalScore
+                  : null,
+              totalCumulative:
+                isResultsUnlocked && featuredHasScores
+                  ? featuredSummary.totalCumulative
+                  : null,
             }
           : null
       }

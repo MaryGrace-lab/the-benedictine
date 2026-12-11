@@ -135,7 +135,13 @@ export function statusUpdateEmail(data: {
   message: string;
 }) {
   const labels: Record<string, string> = {
+    DRAFT: "Draft",
+    SUBMITTED: "Submitted",
     UNDER_REVIEW: "Under Review",
+    AWAITING_TEST: "Awaiting Entrance Test",
+    TEST_SCHEDULED: "Entrance Test Scheduled",
+    TEST_COMPLETED: "Entrance Test Completed",
+    INTERVIEW_SCHEDULED: "Interview Scheduled",
     ACCEPTED: "Accepted",
     ADMITTED: "Admitted",
     REJECTED: "Not Successful",
