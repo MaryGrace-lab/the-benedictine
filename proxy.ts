@@ -99,11 +99,17 @@ function extractClientIp(request: NextRequest): string {
   return "anonymous";
 }
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+function applySecurityHeaders(
+  response: NextResponse,
+  options?: { noIndex?: boolean }
+): NextResponse {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-XSS-Protection", "1; mode=block");
+  if (options?.noIndex !== false) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), interest-cohort=()"
@@ -144,6 +150,15 @@ const RATE_LIMITED_AUTH_ROUTES = [
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Case-sensitive permanent redirect for lowercase /faq -> /FAQ
+  if (pathname === "/faq") {
+    return NextResponse.redirect(new URL("/FAQ", request.url), 308);
+  }
+  if (pathname === "/FAQ") {
+    return NextResponse.next();
+  }
+
   const ip = extractClientIp(request);
 
   // ─────────────────────────────────────────────
@@ -423,6 +438,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/faq",
     "/admin-portal/:path*",
     "/teacher-portal/:path*",
     "/student-portal/:path*",

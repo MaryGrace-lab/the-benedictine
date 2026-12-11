@@ -5,6 +5,7 @@
 import { PublicHeaderShell } from "@/components/PublicLayout/PublicHeaderShell";
 import Footer from "@/components/PublicLayout/Footer";
 import { ConciergeDock } from "@/components/PublicLayout/ConciergeDock";
+import StructuredData from "@/components/StructuredData";
 
 export default function PublicLayout({
   children,
@@ -13,6 +14,7 @@ export default function PublicLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-background selection:bg-primary/15 selection:text-primary">
+      <StructuredData />
       <PublicHeaderShell />
       <main id="main-content" className="flex-1 pt-16 md:pt-20">
         {children}
