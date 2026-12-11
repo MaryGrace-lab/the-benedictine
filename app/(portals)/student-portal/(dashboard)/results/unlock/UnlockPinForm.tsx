@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock, Phone } from "lucide-react";
+import { Loader2, KeyRound, Phone, ArrowRight, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -53,23 +53,28 @@ export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
   };
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center p-2">
-      <Card className="w-full max-w-sm text-center shadow-card">
-        <CardHeader className="space-y-3">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Lock className="size-6" aria-hidden="true" />
+    <div className="flex min-h-[65vh] items-center justify-center px-2 py-6">
+      <Card className="w-full max-w-[400px] border-border/85 text-center shadow-card">
+        <CardHeader className="space-y-3.5 pb-3">
+          <div className="mx-auto flex size-13 items-center justify-center rounded-2xl border border-brand-gold/30 bg-primary/10 text-primary">
+            <KeyRound className="size-6" aria-hidden="true" />
           </div>
-          <div className="space-y-1">
-            <CardTitle className="text-xl">Enter Result PIN</CardTitle>
-            <CardDescription>
-              Your 6-digit Result PIN is printed on your Benedictine Academy
-              student card. Once unlocked, you can switch between terms freely
-              for 30 minutes.
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+              Verified Access
+            </p>
+            <CardTitle className="font-display text-3xl font-bold tracking-tight">
+              Enter{" "}
+              <span className="italic font-medium text-primary">Result PIN</span>
+            </CardTitle>
+            <CardDescription className="leading-relaxed">
+              Enter the 6-digit PIN printed on your Benedictine Academy student
+              card to unlock your report cards for 30 minutes.
             </CardDescription>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               type="password"
@@ -79,7 +84,7 @@ export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
               placeholder="• • • • • •"
               maxLength={6}
-              className="h-14 text-center font-mono text-2xl tracking-[0.45em]"
+              className="h-14 rounded-xl bg-muted/40 text-center font-mono text-2xl tracking-[0.45em] tabular-nums"
               autoFocus
               disabled={loading}
               aria-label="Result PIN"
@@ -87,7 +92,7 @@ export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
             <Button
               type="submit"
               disabled={loading || !pin.trim()}
-              className="h-11 w-full gap-2"
+              className="group h-11 w-full gap-2 font-semibold"
             >
               {loading ? (
                 <>
@@ -95,21 +100,33 @@ export function UnlockPinForm({ targetSession }: { targetSession?: string }) {
                   Verifying PIN...
                 </>
               ) : (
-                "Unlock Report Card"
+                <>
+                  <span>Unlock Report Card</span>
+                  <ArrowRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </>
               )}
             </Button>
           </form>
 
-          <p className="flex flex-wrap items-center justify-center gap-1 pt-1 text-xs text-muted-foreground">
-            <span>Lost your PIN? Contact the school office:</span>
-            <a
-              href={SCHOOL_INFO.phone.href}
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-            >
-              <Phone className="size-3" aria-hidden="true" />
-              {SCHOOL_INFO.phone.display}
-            </a>
-          </p>
+          <div className="space-y-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+            <p className="inline-flex items-center justify-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-success" aria-hidden="true" />
+              <span>Switch between terms freely once unlocked</span>
+            </p>
+            <p className="flex flex-wrap items-center justify-center gap-1">
+              <span>Lost your PIN? Contact the school office:</span>
+              <a
+                href={SCHOOL_INFO.phone.href}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                <Phone className="size-3" aria-hidden="true" />
+                {SCHOOL_INFO.phone.display}
+              </a>
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>
