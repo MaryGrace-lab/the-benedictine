@@ -417,14 +417,19 @@ export default function CreateStudentForm() {
       </div>
 
       <Tabs defaultValue="single">
-        <TabsList className="w-full sm:w-auto">
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
           <TabsTrigger value="single" className="gap-1.5">
-            <UserPlus className="h-4 w-4" />
-            Single Student
+            <UserPlus className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              Single<span className="sr-only sm:not-sr-only"> Student</span>
+            </span>
           </TabsTrigger>
           <TabsTrigger value="bulk" className="gap-1.5">
-            <FileSpreadsheet className="h-4 w-4" />
-            Bulk Import (CSV / Excel)
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              Bulk Import
+              <span className="sr-only sm:not-sr-only"> (CSV / Excel)</span>
+            </span>
           </TabsTrigger>
         </TabsList>
 

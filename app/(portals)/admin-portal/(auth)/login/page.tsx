@@ -108,7 +108,7 @@ export default function AdminLoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@thebenedictineacademyportal.com"
+                  placeholder="Email Address"
                   required
                   autoComplete="email"
                   disabled={loading}

@@ -109,8 +109,7 @@ export function isSss1Class(className: string | null | undefined): boolean {
 export function preferCatalogueSubjects<
   T extends { name: string; level: string; stream: string | null },
 >(subjects: T[]): T[] {
-  // The Commercial stream has no corrected list yet, so its subjects stay offered.
-  const current = subjects.filter((s) => isCatalogueSubject(s) || s.stream === "COMMERCIAL");
+  const current = subjects.filter((s) => isCatalogueSubject(s));
   return current.length > 0 ? current : subjects;
 }
 

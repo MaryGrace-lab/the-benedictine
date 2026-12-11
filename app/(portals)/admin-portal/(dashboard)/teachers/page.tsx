@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { preferCatalogueSubjects } from "@/lib/subjects";
 import ManageTeachersClient from "./ManageTeachersClient";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export default async function ManageTeachersPage() {
         ...t,
         createdAt: t.createdAt.toISOString(),
       }))}
-      allSubjects={subjects}
+      allSubjects={preferCatalogueSubjects(subjects)}
     />
   );
 }
