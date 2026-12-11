@@ -1,5 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
+import classroomHeroImg from '@/public/classroom.jpg';
 import { AnimatedHero, ScrollToProgramsButton } from './AcademicsAnimations';
 
 interface HeroSectionProps {
@@ -12,9 +13,10 @@ export default function HeroSection({ scrollToRef }: HeroSectionProps) {
       {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="/classroom.jpg"
+          src={classroomHeroImg}
           alt=""
           fill
+          placeholder="blur"
           sizes="100vw"
           className="object-cover opacity-30 scale-105"
           priority

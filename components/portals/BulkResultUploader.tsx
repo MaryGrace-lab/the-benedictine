@@ -59,6 +59,7 @@ import {
   EVALUATIONS,
 } from "@/lib/constants";
 import { calculateSubjectResult } from "@/lib/grading";
+import { SSS1_STREAM } from "@/lib/subjects";
 import {
   parseSpreadsheetFile,
   downloadCsvFile,
@@ -185,7 +186,8 @@ export function BulkResultUploader({
     if (
       activeSubject.level === "SSS" &&
       activeSubject.stream &&
-      activeSubject.stream !== "ALL"
+      activeSubject.stream !== "ALL" &&
+      activeSubject.stream !== SSS1_STREAM
     ) {
       return classStudents.filter(
         (s) => !s.studentType || s.studentType === activeSubject.stream
@@ -482,7 +484,7 @@ export function BulkResultUploader({
 
         if (!cardId) error = "Missing Card ID";
         else if (!stu)
-          error = `Student not in ${selectedClass}${activeSubject?.stream && activeSubject.stream !== "ALL" ? ` (${activeSubject.stream})` : ""}`;
+          error = `Student not in ${selectedClass}${activeSubject?.stream && activeSubject.stream !== "ALL" && activeSubject.stream !== SSS1_STREAM ? ` (${activeSubject.stream})` : ""}`;
         else if (t1 !== null && (t1 < 0 || t1 > 20)) error = "1st Test must be 0–20";
         else if (t2 !== null && (t2 < 0 || t2 > 20)) error = "2nd Test must be 0–20";
         else if (ex !== null && (ex < 0 || ex > 60)) error = "Exam must be 0–60";
@@ -656,7 +658,9 @@ export function BulkResultUploader({
                 {subjects.map((subj) => (
                   <SelectItem key={subj.id} value={subj.id}>
                     {subj.name}
-                    {subj.stream && subj.stream !== "ALL"
+                    {subj.stream &&
+                    subj.stream !== "ALL" &&
+                    subj.stream !== SSS1_STREAM
                       ? ` (${formatStream(subj.stream)})`
                       : ""}
                   </SelectItem>
@@ -799,14 +803,20 @@ export function BulkResultUploader({
         <BulkMatrixSkeleton />
       ) : (
         <Tabs defaultValue="matrix">
-          <TabsList className="w-full sm:w-auto">
+          <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
             <TabsTrigger value="matrix" className="gap-1.5">
-              <Grid3X3 className="h-4 w-4" />
-              Interactive Grid ({eligibleStudents.length})
+              <Grid3X3 className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                <span className="sr-only sm:not-sr-only">Interactive </span>
+                Grid ({eligibleStudents.length})
+              </span>
             </TabsTrigger>
             <TabsTrigger value="spreadsheet" className="gap-1.5">
-              <FileSpreadsheet className="h-4 w-4" />
-              CSV / Excel Upload
+              <FileSpreadsheet className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                CSV / Excel
+                <span className="sr-only sm:not-sr-only"> Upload</span>
+              </span>
             </TabsTrigger>
           </TabsList>
 

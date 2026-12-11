@@ -66,6 +66,7 @@ export default function TeacherLoginPage() {
           src="/1.jpg"
           alt="The Benedictine Academy Campus"
           fill
+          sizes="100vw"
           className="object-cover"
           priority
         />
@@ -110,7 +111,7 @@ export default function TeacherLoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="teacher@thebenedictineacademyportal.com"
+                  placeholder="Email Address"
                   required
                   autoComplete="email"
                   disabled={loading}

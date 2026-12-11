@@ -3,6 +3,7 @@
 // ──────────────────────────────────────────────
 
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import HomePageClient from "./HomePageClient";
 import {
   homeStats,
@@ -11,13 +12,13 @@ import {
   homeTestimonials,
 } from "./_data/homepage";
 
-export const metadata: Metadata = {
-  title: {
-    absolute: "The Benedictine Academy — Catholic Education Centre",
-  },
+export const metadata: Metadata = buildPageMetadata({
+  title: "The Benedictine Academy — Catholic Education Centre",
+  absoluteTitle: true,
   description:
-    "The Benedictine Academy is a Catholic education centre in Benin City, Edo State. We offer Nursery, Primary, and Secondary programs with a focus on academic excellence, moral values, and spiritual development. Check results online.",
-};
+    "The Benedictine Academy is a Catholic education centre in Benin City, Edo State. We offer Pre-Nursery, Nursery, Primary, and Secondary programs with online result checking.",
+  path: "/",
+});
 
 export default function HomePage() {
   return (

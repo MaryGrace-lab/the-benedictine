@@ -52,6 +52,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SCHOOL_CLASSES, getClassLevel } from "@/lib/constants";
+import { selectSubjectsForClass, SSS1_STREAM } from "@/lib/subjects";
 
 interface SubjectOption {
   id: string;
@@ -120,7 +121,10 @@ export default function ManageTeachersClient({
 
   const availableSubjectsForPickClass = React.useMemo(() => {
     const level = getClassLevel(pickClass);
-    return allSubjects.filter((s) => s.level === level);
+    return selectSubjectsForClass(
+      allSubjects.filter((s) => s.level === level),
+      pickClass
+    );
   }, [allSubjects, pickClass]);
 
   useEffect(() => {
@@ -186,7 +190,10 @@ export default function ManageTeachersClient({
 
   const assignAllSubjectsInClass = () => {
     const level = getClassLevel(pickClass);
-    const matching = allSubjects.filter((s) => s.level === level);
+    const matching = selectSubjectsForClass(
+      allSubjects.filter((s) => s.level === level),
+      pickClass
+    );
     setAssignments((prev) => {
       const next = [...prev];
       for (const s of matching) {
@@ -448,7 +455,7 @@ export default function ManageTeachersClient({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="teacher@thebenedictineacademyportal.com"
+                  placeholder="Email Address"
                   required
                   disabled={saving}
                 />
@@ -537,7 +544,9 @@ export default function ManageTeachersClient({
                       {availableSubjectsForPickClass.map((subj) => (
                         <SelectItem key={subj.id} value={subj.id}>
                           {subj.name}
-                          {subj.stream && subj.stream !== "ALL"
+                          {subj.stream &&
+                          subj.stream !== "ALL" &&
+                          subj.stream !== SSS1_STREAM
                             ? ` (${subj.stream})`
                             : ""}
                         </SelectItem>

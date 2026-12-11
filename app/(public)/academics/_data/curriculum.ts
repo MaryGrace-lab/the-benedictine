@@ -22,10 +22,13 @@ export const curriculumSections: CurriculumSection[] = [
     subtitle: 'JSS 1 – SS 3',
     description: 'Our secondary program offers a rigorous academic curriculum designed to prepare students for national examinations (WAEC, NECO) and global leadership opportunities.',
     subjects: [
-      'English Studies', 'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology', 
-      'Financial Accounting', 'Geography', 'Literature In English', 'Marketing', 'Government', 
-      'Economics', 'Commerce', 'Martial Arts', 'Music', 'Agricultural Science', 'Home Economics', 
-      'Programming', 'Engineering', 'Technical Drawing', 'Project Defence'
+      'English Studies', 'English Language', 'Mathematics', 'General Mathematics',
+      'Intermediate Science', 'Biology', 'Chemistry', 'Physics',
+      'Agriculture', 'Agricultural Science', 'Geography', 'Digital Technologies',
+      'Social and Citizenship Studies', 'Citizenship and Heritage Studies',
+      'Nigerian History', 'Christian Religious Studies', 'Literature in English',
+      'Government', 'Economics', 'Business Studies', 'Marketing',
+      'Cultural and Creative Arts (CCA)'
     ],
     image: '/secondary.jpg',
     iconKey: 'graduationCap',

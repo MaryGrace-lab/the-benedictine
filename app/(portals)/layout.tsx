@@ -9,6 +9,16 @@ export const metadata: Metadata = {
     template: "%s — The Benedictine Academy",
   },
   description: "Student result management system for The Benedictine Academy.",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
 };
 
 export default function PortalsRootLayout({

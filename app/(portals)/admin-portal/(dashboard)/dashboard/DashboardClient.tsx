@@ -473,14 +473,22 @@ export default function DashboardClient({
           </div>
 
           <Tabs defaultValue="uploaded">
-            <TabsList className="w-full sm:w-auto">
+            <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
               <TabsTrigger value="uploaded" className="gap-1.5">
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                Recent Uploads ({filteredRecent.length})
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Recent
+                  <span className="sr-only sm:not-sr-only"> Uploads</span> (
+                  {filteredRecent.length})
+                </span>
               </TabsTrigger>
               <TabsTrigger value="pending" className="gap-1.5">
-                <Clock className="size-3.5" aria-hidden="true" />
-                Pending Active Term ({filteredPending.length})
+                <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Pending
+                  <span className="sr-only sm:not-sr-only"> Active Term</span> (
+                  {filteredPending.length})
+                </span>
               </TabsTrigger>
             </TabsList>
 

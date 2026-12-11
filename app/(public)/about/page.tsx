@@ -3,12 +3,14 @@ import HistorySection from './_components/HistorySection';
 import MissionVisionSection from './_components/MissionVisionSection';
 import CoreValuesSection from './_components/CoreValuesSection';
 import { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'About Us',
   description:
-    'Learn about The Benedictine Academy, a Catholic education centre in Benin City, Edo State. Discover our history, mission, vision, and core values that guide our commitment to excellence in education.',
-};
+    'Learn about The Benedictine Academy, a Catholic education centre in Benin City, Edo State. Discover our history, mission, vision, and core values.',
+  path: '/about',
+});
 
 
 const AboutPage = () => {
