@@ -102,7 +102,7 @@ export default function ManageTeachersClient({
   const [password, setPassword] = useState("");
   const [homeroomClass, setHomeroomClass] = useState<string>("NONE");
   const [assignments, setAssignments] = useState<
-    { className: string; subjectId: string }[]
+    { className: string; subjectId: string; subjectName?: string }[]
   >([]);
 
   // Quick assignment picker state
@@ -168,6 +168,7 @@ export default function ManageTeachersClient({
       t.assignments.map((a) => ({
         className: a.className,
         subjectId: a.subjectId,
+        subjectName: a.subject?.name,
       }))
     );
     setModalOpen(true);
@@ -247,7 +248,10 @@ export default function ManageTeachersClient({
           email: email.trim().toLowerCase(),
           ...(password.trim() ? { password: password.trim() } : {}),
           assignedClass: resolvedHomeroom,
-          assignments,
+          assignments: assignments.map((a) => ({
+            className: a.className,
+            subjectId: a.subjectId,
+          })),
         }),
       });
 
@@ -567,21 +571,94 @@ export default function ManageTeachersClient({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
                   Restricts this teacher&apos;s result upload strictly to the
                   selected class + subject pairs.
                 </span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={assignAllSubjectsInClass}
-                  className="h-auto p-0 text-xs"
-                >
-                  + Add all {pickClass} subjects
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={assignAllSubjectsInClass}
+                    className="h-auto p-0 text-xs"
+                  >
+                    + Add all {pickClass} subjects ({availableSubjectsForPickClass.length})
+                  </Button>
+                  {assignments.some((a) => a.className === pickClass) && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() =>
+                        setAssignments((prev) =>
+                          prev.filter((a) => a.className !== pickClass)
+                        )
+                      }
+                      className="h-auto p-0 text-xs text-destructive"
+                    >
+                      Clear {pickClass}
+                    </Button>
+                  )}
+                </div>
               </div>
+
+              {homeroomClass !== "NONE" &&
+                assignments.length > 0 &&
+                !assignments.some((a) => a.className === homeroomClass) && (
+                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>
+                      <strong>Note:</strong> Because explicit subject assignments
+                      are set in other classes, this Form Teacher will only edit
+                      Attendance, Behaviour &amp; Comments for{" "}
+                      <strong>{homeroomClass}</strong> unless you also add{" "}
+                      {homeroomClass} subjects here.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 h-7 text-xs"
+                      onClick={() => {
+                        const level = getClassLevel(homeroomClass);
+                        const matching = selectSubjectsForClass(
+                          allSubjects.filter((s) => s.level === level),
+                          homeroomClass
+                        );
+                        setAssignments((prev) => {
+                          const next = [...prev];
+                          for (const s of matching) {
+                            if (
+                              !next.some(
+                                (a) =>
+                                  a.className === homeroomClass &&
+                                  a.subjectId === s.id
+                              )
+                            ) {
+                              next.push({
+                                className: homeroomClass,
+                                subjectId: s.id,
+                                subjectName: s.name,
+                              });
+                            }
+                          }
+                          return next;
+                        });
+                      }}
+                    >
+                      + Assign all {homeroomClass} subjects
+                    </Button>
+                  </div>
+                )}
+
+              {homeroomClass !== "NONE" && assignments.length === 0 && (
+                <p className="text-xs text-muted-foreground rounded-lg border border-border bg-card px-3 py-2">
+                  With no specific subjects listed below, this Form Teacher can
+                  record all active subjects in <strong>{homeroomClass}</strong>{" "}
+                  plus Attendance, Behaviour &amp; Class Comment.
+                </p>
+              )}
 
               {assignments.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border max-h-40 overflow-y-auto">
@@ -595,7 +672,7 @@ export default function ManageTeachersClient({
                       >
                         <span>
                           <strong>{a.className}</strong> ·{" "}
-                          {subj?.name || "Subject"}
+                          {subj?.name || a.subjectName || "Archived Subject"}
                         </span>
                         <button
                           type="button"

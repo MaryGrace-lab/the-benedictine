@@ -109,7 +109,7 @@ model AcademicSession {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  @@index([year, term])
+  @@unique([year, term])
   @@index([isActive])
 }
 
@@ -144,12 +144,16 @@ model Subject {
   id                 String              @id @default(cuid())
   name               String
   level              String              @default("JSS") // JSS, SSS
-  stream             String?             // SCIENCE, ART, COMMERCIAL, ALL
+  stream             String?             // SCIENCE, ART, COMMERCIAL, ALL, SSS1 (or null for JSS)
+  isActive           Boolean             @default(true)
   results            Result[]
   teacherAssignments TeacherAssignment[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @default(now()) @updatedAt
 
   @@unique([name, level, stream])
   @@index([level, stream])
+  @@index([isActive, level, stream])
 }
 
 model Result {
@@ -240,8 +244,10 @@ model ResultSummary {
   uploadedBy   User?           @relation("SummaryUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   uploadedById String?
 
-  noInClass  Int?
-  evaluation Evaluation?
+  noInClass    Int?
+  evaluation   Evaluation?
+  studentClass String?
+  studentType  StudentType?
 
   totalCumulative Float?
   totalScore      Float?

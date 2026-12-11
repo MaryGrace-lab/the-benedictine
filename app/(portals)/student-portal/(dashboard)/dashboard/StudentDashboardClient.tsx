@@ -11,6 +11,7 @@ import {
   ArrowRight,
   CalendarDays,
   BookOpen,
+  Lock,
 } from "lucide-react";
 import {
   Card,
@@ -33,6 +34,7 @@ interface Props {
     studentType: string | null;
   };
   activeSession: { id: string; year: string; term: string } | null;
+  isResultsUnlocked: boolean;
   featuredResult: {
     sessionId: string;
     sessionLabel: string;
@@ -57,14 +59,18 @@ interface Props {
 export default function StudentDashboardClient({
   student,
   activeSession,
+  isResultsUnlocked,
   featuredResult,
   totalSessions,
   bestAverage,
   notifications,
 }: Props) {
   const featuredGrade =
-    featuredResult?.percentageAvg !== null &&
-    featuredResult?.percentageAvg !== undefined
+    isResultsUnlocked &&
+    featuredResult &&
+    (featuredResult.totalCumulative ?? 0) > 0 &&
+    featuredResult.percentageAvg !== null &&
+    featuredResult.percentageAvg !== undefined
       ? calculateGrade(featuredResult.percentageAvg)
       : null;
 
@@ -115,13 +121,20 @@ export default function StudentDashboardClient({
                 Latest Average
               </p>
               <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
-                {formatScore(featuredResult?.percentageAvg, "%")}
+                {!isResultsUnlocked && totalSessions > 0
+                  ? "Locked"
+                  : formatScore(featuredResult?.percentageAvg, "%")}
               </p>
-              {featuredGrade && (
+              {!isResultsUnlocked && totalSessions > 0 ? (
+                <p className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  Unlock with Result PIN
+                </p>
+              ) : featuredGrade ? (
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Grade {featuredGrade} · {GradeLabel[featuredGrade]}
                 </p>
-              )}
+              ) : null}
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <TrendingUp className="h-5 w-5" />
@@ -136,7 +149,9 @@ export default function StudentDashboardClient({
                 Best Average
               </p>
               <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
-                {formatScore(bestAverage, "%")}
+                {!isResultsUnlocked && totalSessions > 0
+                  ? "Locked"
+                  : formatScore(bestAverage, "%")}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Across {totalSessions} term{totalSessions === 1 ? "" : "s"}
@@ -191,45 +206,74 @@ export default function StudentDashboardClient({
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <p className="text-xs text-muted-foreground font-medium">
-                  Total Score
-                </p>
-                <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
-                  {formatScore(featuredResult.totalScore)} /{" "}
-                  {formatScore(featuredResult.totalCumulative)}
-                </p>
+            {!isResultsUnlocked ? (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Lock className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      Result Summary Locked
+                    </p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Enter your 6-digit Result PIN to view your scores,
+                      averages, and full terminal report card.
+                    </p>
+                  </div>
+                </div>
+                <Button asChild size="sm" className="shrink-0 gap-1.5">
+                  <Link
+                    href={`/student-portal/results/unlock?session=${encodeURIComponent(featuredResult.sessionId)}`}
+                  >
+                    Enter Result PIN
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
               </div>
-              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <p className="text-xs text-muted-foreground font-medium">
-                  Percentage Average
-                </p>
-                <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
-                  {formatScore(featuredResult.percentageAvg, "%")}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <p className="text-xs text-muted-foreground font-medium">
-                  Grade Standing
-                </p>
-                <p className="text-lg font-bold text-foreground mt-0.5">
-                  {featuredGrade
-                    ? `${featuredGrade} — ${GradeLabel[featuredGrade]}`
-                    : "—"}
-                </p>
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                    <p className="text-xs text-muted-foreground font-medium">
+                      Total Score
+                    </p>
+                    <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
+                      {formatScore(featuredResult.totalScore)} /{" "}
+                      {formatScore(featuredResult.totalCumulative)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                    <p className="text-xs text-muted-foreground font-medium">
+                      Percentage Average
+                    </p>
+                    <p className="text-lg font-bold text-foreground mt-0.5 tabular-nums">
+                      {formatScore(featuredResult.percentageAvg, "%")}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                    <p className="text-xs text-muted-foreground font-medium">
+                      Grade Standing
+                    </p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">
+                      {featuredGrade
+                        ? `${featuredGrade} — ${GradeLabel[featuredGrade]}`
+                        : "In Progress"}
+                    </p>
+                  </div>
+                </div>
 
-            {featuredResult.remark && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-sm">
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-1">
-                  Performance Remark
-                </p>
-                <p className="text-foreground font-medium leading-relaxed">
-                  {featuredResult.remark}
-                </p>
-              </div>
+                {featuredResult.remark && (
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-sm">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-1">
+                      Performance Remark
+                    </p>
+                    <p className="text-foreground font-medium leading-relaxed">
+                      {featuredResult.remark}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
@@ -290,7 +334,14 @@ export default function StudentDashboardClient({
                       </p>
                     </div>
                     <Badge variant="secondary" className="shrink-0">
-                      {formatScore(n.average, "%")}
+                      {!isResultsUnlocked ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          PIN Required
+                        </span>
+                      ) : (
+                        formatScore(n.average, "%")
+                      )}
                     </Badge>
                   </Link>
                 ))}

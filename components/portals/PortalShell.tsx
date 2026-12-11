@@ -17,6 +17,7 @@ import {
   FileCheck2,
   UserCircle,
   ClipboardList,
+  BookOpen,
   Search,
   ChevronRight,
   type LucideIcon,
@@ -61,6 +62,7 @@ export type PortalIconName =
   | "bulk-upload"
   | "edit-results"
   | "sessions"
+  | "subjects"
   | "teachers"
   | "admissions"
   | "settings"
@@ -75,6 +77,7 @@ const ICON_MAP: Record<PortalIconName, LucideIcon> = {
   "bulk-upload": FileSpreadsheet,
   "edit-results": FilePenLine,
   sessions: CalendarDays,
+  subjects: BookOpen,
   teachers: GraduationCap,
   admissions: ClipboardList,
   settings: Settings,

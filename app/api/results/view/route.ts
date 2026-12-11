@@ -3,7 +3,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getStudentFromSession } from "@/lib/jwt";
+import { getStudentFromSession, hasResultsUnlock } from "@/lib/jwt";
 import {
   getAuthenticatedAdmin,
   getAuthenticatedTeacher,
@@ -62,6 +62,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
+    // Enforce Result PIN gate when caller is accessing solely as the student
+    if (!authorizedAsAdmin && !authorizedAsTeacher && authorizedAsOwnerStudent) {
+      const unlocked = await hasResultsUnlock(studentSession!);
+      if (!unlocked) {
+        return NextResponse.json(
+          { error: "Result PIN verification required" },
+          { status: 403 }
+        );
+      }
+    }
+
     const session = await prisma.academicSession.findUnique({
       where: { id: sessionId },
     });
@@ -102,9 +113,9 @@ export async function GET(req: Request) {
       {
         student: {
           name: `${student.firstName} ${student.lastName}`,
-          class: student.class,
+          class: resultSummary?.studentClass ?? student.class,
           studentId: student.studentId,
-          studentType: student.studentType,
+          studentType: resultSummary?.studentType ?? student.studentType,
           guardianName: student.guardianName,
         },
         session: { id: session.id, year: session.year, term: session.term },

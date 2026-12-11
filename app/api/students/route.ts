@@ -4,22 +4,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveStaffActor, teacherCanAccessClass } from "@/lib/teacher-auth";
-import { SCHOOL_CLASSES } from "@/lib/constants";
+import { ALL_STUDENT_CLASSES, SCHOOL_CLASSES } from "@/lib/constants";
 import { z } from "zod";
 
-const classSchema = z.enum(SCHOOL_CLASSES, { message: "Invalid class" });
+const adminClassSchema = z.enum(ALL_STUDENT_CLASSES, { message: "Invalid class" });
+const teacherClassSchema = z.enum(SCHOOL_CLASSES, { message: "Invalid class" });
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const classFilter = searchParams.get("class");
     const search = searchParams.get("search");
-    const preferRole = searchParams.get("portalRole") as
-      | "ADMIN"
-      | "TEACHER"
-      | null;
+    const rawPortalRole = searchParams.get("portalRole");
+    const preferRole =
+      rawPortalRole === "ADMIN" || rawPortalRole === "TEACHER"
+        ? rawPortalRole
+        : undefined;
 
-    const actor = await resolveStaffActor(preferRole || undefined);
+    const actor = await resolveStaffActor(preferRole);
 
     if (!actor) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -30,13 +32,13 @@ export async function GET(req: Request) {
     if (actor.kind === "TEACHER") {
       if (actor.teacher.assignedClasses.length === 0) {
         return NextResponse.json(
-          { students: [], count: 0 },
+          { students: [], count: 0, totalCount: 0 },
           { headers: { "Cache-Control": "no-store" } }
         );
       }
 
       if (classFilter) {
-        const parsed = classSchema.safeParse(classFilter);
+        const parsed = teacherClassSchema.safeParse(classFilter);
         if (!parsed.success || !teacherCanAccessClass(actor.teacher, parsed.data)) {
           return NextResponse.json(
             { error: "Access denied for requested class" },
@@ -48,7 +50,7 @@ export async function GET(req: Request) {
         whereClause.class = { in: actor.teacher.assignedClasses };
       }
     } else if (classFilter) {
-      const parsed = classSchema.safeParse(classFilter);
+      const parsed = adminClassSchema.safeParse(classFilter);
       if (!parsed.success) {
         return NextResponse.json(
           { error: "Invalid class parameter" },
@@ -64,6 +66,7 @@ export async function GET(req: Request) {
         { firstName: { contains: searchTerm, mode: "insensitive" } },
         { lastName: { contains: searchTerm, mode: "insensitive" } },
         { studentId: { contains: searchTerm, mode: "insensitive" } },
+        { schoolId: { contains: searchTerm, mode: "insensitive" } },
       ];
     }
 
@@ -72,44 +75,59 @@ export async function GET(req: Request) {
       select: { id: true },
     });
 
-    const students = await prisma.student.findMany({
-      where: whereClause,
-      orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
-      select: {
-        id: true,
-        studentId: true,
-        firstName: true,
-        lastName: true,
-        gender: true,
-        class: true,
-        studentType: true,
-        guardianName: true,
-        guardianPhone: true,
-        createdAt: true,
-        ...(activeSession
-          ? {
-              resultSummaries: {
-                where: { sessionId: activeSession.id },
-                select: {
-                  percentageAvg: true,
-                  updatedAt: true,
+    const [students, totalCount] = await Promise.all([
+      prisma.student.findMany({
+        where: whereClause,
+        orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
+        select: {
+          id: true,
+          studentId: true,
+          schoolId: true,
+          firstName: true,
+          lastName: true,
+          gender: true,
+          class: true,
+          studentType: true,
+          guardianName: true,
+          guardianPhone: true,
+          createdAt: true,
+          ...(activeSession
+            ? {
+                resultSummaries: {
+                  where: { sessionId: activeSession.id },
+                  select: {
+                    percentageAvg: true,
+                    totalCumulative: true,
+                    updatedAt: true,
+                  },
+                  take: 1,
                 },
-                take: 1,
-              },
-            }
-          : {}),
-      },
-      take: 500,
-    });
+              }
+            : {}),
+        },
+      }),
+      prisma.student.count({ where: whereClause }),
+    ]);
 
     const formatted = students.map((s) => {
       const summaries =
         "resultSummaries" in s && Array.isArray(s.resultSummaries)
-          ? (s.resultSummaries as { percentageAvg: number | null; updatedAt: Date }[])
+          ? (s.resultSummaries as {
+              percentageAvg: number | null;
+              totalCumulative: number | null;
+              updatedAt: Date;
+            }[])
           : [];
+      const activeSummary = summaries[0];
+      const hasCompletedAvg =
+        activeSummary &&
+        (activeSummary.totalCumulative ?? 0) > 0 &&
+        activeSummary.percentageAvg !== null;
+
       return {
         id: s.id,
         studentId: s.studentId,
+        schoolId: s.schoolId,
         firstName: s.firstName,
         lastName: s.lastName,
         gender: s.gender,
@@ -119,7 +137,7 @@ export async function GET(req: Request) {
         guardianPhone: s.guardianPhone,
         createdAt: s.createdAt,
         hasActiveResult: summaries.length > 0,
-        activeAverage: summaries[0]?.percentageAvg ?? null,
+        activeAverage: hasCompletedAvg ? activeSummary.percentageAvg : null,
       };
     });
 
@@ -127,6 +145,7 @@ export async function GET(req: Request) {
       {
         students: formatted,
         count: formatted.length,
+        totalCount,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

@@ -1,38 +1,46 @@
 // app/api/sessions/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  getAdminFromSession,
-  getTeacherFromSession,
-  getStudentFromSession,
-} from "@/lib/jwt";
+import { resolveStaffActor } from "@/lib/teacher-auth";
+import { compareSessionsDesc } from "@/lib/constants";
 
 export async function GET(req: Request) {
   try {
-    const [admin, teacher, student] = await Promise.all([
-      getAdminFromSession(),
-      getTeacherFromSession(),
-      getStudentFromSession(),
-    ]);
+    const { searchParams } = new URL(req.url);
+    const rawPortalRole = searchParams.get("portalRole");
+    const preferRole =
+      rawPortalRole === "ADMIN" || rawPortalRole === "TEACHER"
+        ? rawPortalRole
+        : undefined;
 
-    if (!admin && !teacher && !student) {
+    const actor = await resolveStaffActor(preferRole);
+    if (!actor) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { searchParams } = new URL(req.url);
-    const withCounts = searchParams.get("withCounts") === "true";
+    const withCounts =
+      actor.kind === "ADMIN" && searchParams.get("withCounts") === "true";
 
     const sessions = await prisma.academicSession.findMany({
-      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
       ...(withCounts
         ? {
             include: {
               _count: {
-                select: { results: true, resultSummaries: true },
+                select: {
+                  results: true,
+                  resultSummaries: true,
+                  attendances: true,
+                  socialBehaviours: true,
+                },
               },
             },
           }
         : {}),
+    });
+
+    sessions.sort((a, b) => {
+      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+      return compareSessionsDesc(a, b);
     });
 
     return NextResponse.json(

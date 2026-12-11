@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/teacher-auth";
+import { GRADUATED_CLASS } from "@/lib/constants";
 import { SingleResultEditor } from "@/components/portals/SingleResultEditor";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function AdminUploadResultsPage({
   const params = await searchParams;
   const [students, sessions] = await Promise.all([
     prisma.student.findMany({
+      where: { class: { not: GRADUATED_CLASS } },
       orderBy: [{ class: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
       select: {
         studentId: true,

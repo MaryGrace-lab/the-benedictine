@@ -125,7 +125,7 @@ export default function RootLayout({
       <body className="font-sans min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider>
           <ServiceWorkerCleanup />
-          <SonnerToaster richColors position="top-center" />
+          <SonnerToaster position="bottom-right" />
           {children}
         </ThemeProvider>
       </body>

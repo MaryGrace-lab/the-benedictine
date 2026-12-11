@@ -4,18 +4,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateGrade } from "@/lib/grading";
+import { compareSessionsDesc } from "@/lib/constants";
 import { resolveStaffActor, teacherCanAccessClass } from "@/lib/teacher-auth";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get("studentId");
-    const preferRole = searchParams.get("portalRole") as
-      | "ADMIN"
-      | "TEACHER"
-      | null;
+    const rawPortalRole = searchParams.get("portalRole");
+    const preferRole =
+      rawPortalRole === "ADMIN" || rawPortalRole === "TEACHER"
+        ? rawPortalRole
+        : undefined;
 
-    const actor = await resolveStaffActor(preferRole || undefined);
+    const actor = await resolveStaffActor(preferRole);
 
     if (!actor) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,6 +35,7 @@ export async function GET(req: Request) {
       select: {
         id: true,
         studentId: true,
+        schoolId: true,
         firstName: true,
         lastName: true,
         gender: true,
@@ -56,14 +59,20 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
-    const resultHistory = await prisma.resultSummary.findMany({
+    const rawHistory = await prisma.resultSummary.findMany({
       where: { studentId: student.id },
-      orderBy: { updatedAt: "desc" },
       include: {
-        session: { select: { id: true, year: true, term: true, isActive: true } },
+        session: {
+          select: { id: true, year: true, term: true, isActive: true, createdAt: true },
+        },
         uploadedBy: { select: { name: true, role: true } },
       },
     });
+
+    // Sort chronologically by academic year & term (newest first)
+    const resultHistory = [...rawHistory].sort((a, b) =>
+      compareSessionsDesc(a.session, b.session)
+    );
 
     const sessionIds = resultHistory.map((r) => r.sessionId);
     const resultCounts =
@@ -80,21 +89,30 @@ export async function GET(req: Request) {
       countsMap[r.sessionId] = r._count.id;
     });
 
-    const history = resultHistory.map((r) => ({
-      sessionId: r.sessionId,
-      session: r.session,
-      totalCumulative: r.totalCumulative,
-      totalScore: r.totalScore,
-      percentageAvg: r.percentageAvg,
-      grade:
-        r.percentageAvg !== null && r.percentageAvg !== undefined
-          ? calculateGrade(r.percentageAvg)
-          : null,
-      remark: r.remark,
-      subjects: countsMap[r.sessionId] || 0,
-      uploadedBy: r.uploadedBy?.name ?? null,
-      updatedAt: r.updatedAt,
-    }));
+    const history = resultHistory.map((r) => {
+      const hasCompleted =
+        (r.totalCumulative ?? 0) > 0 &&
+        r.percentageAvg !== null &&
+        r.percentageAvg !== undefined;
+      return {
+        sessionId: r.sessionId,
+        session: {
+          id: r.session.id,
+          year: r.session.year,
+          term: r.session.term,
+          isActive: r.session.isActive,
+        },
+        studentClass: r.studentClass ?? student.class,
+        totalCumulative: r.totalCumulative,
+        totalScore: r.totalScore,
+        percentageAvg: hasCompleted ? r.percentageAvg : null,
+        grade: hasCompleted ? calculateGrade(r.percentageAvg as number) : null,
+        remark: r.remark,
+        subjects: countsMap[r.sessionId] || 0,
+        uploadedBy: r.uploadedBy?.name ?? null,
+        updatedAt: r.updatedAt,
+      };
+    });
 
     const validAverages = history
       .map((h) => h.percentageAvg)

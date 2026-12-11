@@ -113,7 +113,8 @@ export default function AdmissionsTable({
   }
 
   const allSelected =
-    selectedIds.length === applications.length && applications.length > 0;
+    applications.length > 0 &&
+    applications.every((app) => selectedIds.includes(app.id));
 
   const toggleAll = () => {
     onSelectionChange(allSelected ? [] : applications.map((app) => app.id));

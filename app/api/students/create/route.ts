@@ -12,23 +12,25 @@ import {
   hashPassword,
   validatePasswordStrength,
 } from "@/lib/auth";
+import {
+  SCHOOL_CLASSES,
+  STUDENT_STREAMS,
+  requiresStream,
+} from "@/lib/constants";
 import { z } from "zod";
 
 const CreateStudentSchema = z.object({
-  firstName: z.string().min(1, "First name is required").max(50),
-  lastName: z.string().min(1, "Last name is required").max(50),
+  firstName: z.string().trim().min(1, "First name is required").max(50),
+  lastName: z.string().trim().min(1, "Last name is required").max(50),
   gender: z.enum(["MALE", "FEMALE"]).nullable().optional(),
-  schoolId: z.string().max(50).min(1, "School ID is required"),
-  studentId: z.string().min(1, "Card ID is required").max(30),
-  studentClass: z.enum(
-    ["JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3"],
-    { message: "Invalid class" }
-  ),
-  studentType: z.enum(["SCIENCE", "ART", "COMMERCIAL"]).nullable().optional(),
-  guardianName: z.string().max(100).nullable().optional(),
-  guardianPhone: z.string().max(20).nullable().optional(),
-  password: z.string().min(8).max(72).optional(),
-  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4–6 digits").optional(),
+  schoolId: z.string().trim().min(1, "School ID is required").max(50),
+  studentId: z.string().trim().min(1, "Card ID is required").max(30),
+  studentClass: z.enum(SCHOOL_CLASSES, { message: "Invalid class" }),
+  studentType: z.enum(STUDENT_STREAMS).nullable().optional(),
+  guardianName: z.string().trim().max(100).nullable().optional(),
+  guardianPhone: z.string().trim().max(25).nullable().optional(),
+  password: z.string().trim().min(8).max(72).optional(),
+  pin: z.string().trim().regex(/^\d{4,6}$/, "PIN must be 4–6 digits").optional(),
 });
 
 export async function POST(req: Request) {
@@ -47,7 +49,8 @@ export async function POST(req: Request) {
     if (!validation.success) {
       return NextResponse.json(
         {
-          error: "Validation failed",
+          error:
+            validation.error.issues[0]?.message || "Validation failed",
           details: validation.error.flatten().fieldErrors,
         },
         { status: 400 }
@@ -68,7 +71,29 @@ export async function POST(req: Request) {
       pin: customPin,
     } = validation.data;
 
-    // Generate or use custom password
+    // Enforce class/stream invariant
+    const needsStream = requiresStream(studentClass);
+    if (needsStream && !studentType) {
+      return NextResponse.json(
+        { error: `Department / stream is required for ${studentClass} students.` },
+        { status: 400 }
+      );
+    }
+    const resolvedStudentType = needsStream ? (studentType ?? null) : null;
+
+    // Case-insensitive duplicate Card ID check
+    const existing = await prisma.student.findFirst({
+      where: { studentId: { equals: studentId, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: "A student with this Card ID already exists." },
+        { status: 409 }
+      );
+    }
+
+    // Generate or use trimmed custom password
     let plaintextPassword: string;
     let hashedPasswordValue: string;
 
@@ -99,18 +124,18 @@ export async function POST(req: Request) {
 
     const student = await prisma.student.create({
       data: {
-        studentId: studentId.trim(),
-        schoolId: schoolId?.trim() || null,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        studentId,
+        schoolId,
+        firstName,
+        lastName,
         gender: gender || null,
         class: studentClass,
-        studentType: studentType || null,
+        studentType: resolvedStudentType,
         password: hashedPasswordValue,
         pin: hashedPinValue,
-        passwordResetRequired: true,
-        guardianName: guardianName?.trim() || null,
-        guardianPhone: guardianPhone?.trim() || null,
+        passwordResetRequired: false,
+        guardianName: guardianName || null,
+        guardianPhone: guardianPhone || null,
       },
     });
 
@@ -133,13 +158,18 @@ export async function POST(req: Request) {
         temporaryPassword: plaintextPassword,
         pin: plaintextPin,
         instruction:
-          "Login with your Card ID and password. Enter the PIN to view results.",
+          "Login with your School ID, Card ID and password. Enter the PIN to view results.",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Student creation error:", error);
 
-    if (error?.code === "P2002") {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
       return NextResponse.json(
         { error: "A student with this Card ID already exists." },
         { status: 409 }

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getStudentFromSession } from "@/lib/jwt";
+import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { Palette, ShieldCheck } from "lucide-react";
 import {
   Card,
@@ -13,8 +13,8 @@ import { ThemeToggle } from "@/components/portals/ThemeToggle";
 export const dynamic = "force-dynamic";
 
 export default async function StudentSettingsPage() {
-  const sessionStudentId = await getStudentFromSession();
-  if (!sessionStudentId) {
+  const student = await getAuthenticatedStudent();
+  if (!student) {
     redirect("/student-portal/login");
   }
 

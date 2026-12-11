@@ -184,9 +184,11 @@ export function SingleResultEditor({
   const [attendance, setAttendance] = useState(emptyAttendance);
   const [summaryFields, setSummaryFields] = useState(emptySummary);
   const [permissions, setPermissions] = useState({
+    canEditSession: true,
     canEditHomeroom: role === "ADMIN",
     canEditAdminFields: role === "ADMIN",
   });
+  const loadAbortRef = React.useRef<AbortController | null>(null);
   const [lastSaved, setLastSaved] = useState<{
     studentName: string;
     average: number | null;
@@ -237,12 +239,19 @@ export function SingleResultEditor({
   // Load existing results + authorized subjects whenever (student, session) changes
   const loadStudentSession = useCallback(
     async (studentId: string, sessionId: string) => {
+      if (loadAbortRef.current) {
+        loadAbortRef.current.abort();
+      }
       if (!studentId || !sessionId) {
         setSubjects([]);
         setScores({});
         setHasExistingResults(false);
+        setLastSaved(null);
         return;
       }
+
+      const controller = new AbortController();
+      loadAbortRef.current = controller;
 
       setLoadingRecord(true);
       setLastSaved(null);
@@ -254,8 +263,11 @@ export function SingleResultEditor({
         });
         const res = await fetch(`/api/results/get?${params.toString()}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
         const data = await res.json();
+
+        if (controller.signal.aborted) return;
 
         if (!res.ok) {
           toast.error(data.error || "Could not load student results");
@@ -270,6 +282,7 @@ export function SingleResultEditor({
         setHasExistingResults(Boolean(data.hasExistingResults));
         setPermissions(
           data.permissions || {
+            canEditSession: true,
             canEditHomeroom: role === "ADMIN",
             canEditAdminFields: role === "ADMIN",
           }
@@ -336,10 +349,13 @@ export function SingleResultEditor({
           nextTermBegins: sum?.nextTermBegins || "",
           parentName: sum?.parentName || "",
         });
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         toast.error("Network error loading student records");
       } finally {
-        setLoadingRecord(false);
+        if (!controller.signal.aborted) {
+          setLoadingRecord(false);
+        }
       }
     },
     [role]
@@ -348,7 +364,14 @@ export function SingleResultEditor({
   useEffect(() => {
     if (selectedStudentId && selectedSessionId) {
       loadStudentSession(selectedStudentId, selectedSessionId);
+    } else {
+      setLastSaved(null);
     }
+    return () => {
+      if (loadAbortRef.current) {
+        loadAbortRef.current.abort();
+      }
+    };
   }, [selectedStudentId, selectedSessionId, loadStudentSession]);
 
   const updateScoreField = (
@@ -397,6 +420,35 @@ export function SingleResultEditor({
     if (!selectedStudentId || !selectedSessionId) {
       toast.error("Select both a session and a student first.");
       return;
+    }
+
+    if (!permissions.canEditSession) {
+      toast.error(
+        "This session is closed. Only an Administrator can edit past session results."
+      );
+      return;
+    }
+
+    // Validate integer fields (attendance & noInClass) before POST
+    if (permissions.canEditHomeroom) {
+      const intChecks: [string, string][] = [
+        ["No. in Class", summaryFields.noInClass],
+        ["School Days Opened", attendance.schoolOpened],
+        ["School Days Present", attendance.schoolPresent],
+        ["Sport Days Opened", attendance.sportOpened],
+        ["Sport Days Present", attendance.sportPresent],
+        ["Other Activities Opened", attendance.othersOpened],
+        ["Other Activities Present", attendance.othersPresent],
+        ["Organized Activities Opened", attendance.organizedActivitiesOpened],
+        ["Organized Activities Present", attendance.organizedActivitiesPresent],
+      ];
+      for (const [label, raw] of intChecks) {
+        const parsed = parseOptionalNumber(raw);
+        if (parsed !== null && (!Number.isInteger(parsed) || parsed < 0)) {
+          toast.error(`${label} must be a whole number (0 or greater).`);
+          return;
+        }
+      }
     }
 
     // Validate ranges before POST
@@ -479,7 +531,10 @@ export function SingleResultEditor({
       }
 
       toast.success(data.message || "Results saved successfully");
-      setHasExistingResults(true);
+      const anyScoreSubmitted = payloadResults.some(
+        (r) => r.firstTest !== null || r.secondTest !== null || r.exam !== null
+      );
+      setHasExistingResults(anyScoreSubmitted || permissions.canEditHomeroom);
       setLastSaved({
         studentName: data.student,
         average: data.summary?.calculatedAverage ?? null,
@@ -575,6 +630,7 @@ export function SingleResultEditor({
                   selectedStudent.class !== val
                 ) {
                   setSelectedStudentId("");
+                  setLastSaved(null);
                 }
               }}
             >
@@ -735,7 +791,7 @@ export function SingleResultEditor({
               )}
             </div>
 
-            {hasExistingResults && (
+            {hasExistingResults && permissions.canEditSession && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
@@ -746,18 +802,22 @@ export function SingleResultEditor({
                     disabled={deleting}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    {permissions.canEditHomeroom
+                    {role === "ADMIN"
                       ? "Delete Term Result"
-                      : "Clear My Subject Scores"}
+                      : permissions.canEditHomeroom
+                        ? "Clear My Scores & Homeroom Data"
+                        : "Clear My Subject Scores"}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete recorded results?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {permissions.canEditHomeroom
+                      {role === "ADMIN"
                         ? `This removes all scores, attendance, social behaviour, and the compiled summary for ${selectedStudent.firstName} ${selectedStudent.lastName} in this session.`
-                        : `This deletes only the subject scores for your assigned subjects for ${selectedStudent.firstName} ${selectedStudent.lastName} in this session.`}
+                        : permissions.canEditHomeroom
+                          ? `This clears your assigned subject scores plus homeroom attendance, social behaviour, and your class teacher comment for ${selectedStudent.firstName} ${selectedStudent.lastName}. Other teachers' subjects and Head Teacher/fee fields will be preserved.`
+                          : `This deletes only the subject scores for your assigned subjects for ${selectedStudent.firstName} ${selectedStudent.lastName} in this session.`}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -776,6 +836,16 @@ export function SingleResultEditor({
               </AlertDialog>
             )}
           </div>
+
+          {!permissions.canEditSession && (
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-3.5 text-sm text-foreground flex items-center gap-2.5">
+              <ShieldAlert className="h-4 w-4 text-warning shrink-0" />
+              <span>
+                This academic session is closed. Only an Administrator can edit
+                or delete historical session records.
+              </span>
+            </div>
+          )}
 
           {/* ── Subject Scores Table ── */}
           <Card>

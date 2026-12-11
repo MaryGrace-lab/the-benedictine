@@ -60,12 +60,32 @@ export function AdmissionClient({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const isInitialRender = useRef(true);
 
-  // Sync SSR props on router.refresh()
+  // Sync SSR props on router.refresh() — preserve filtered/paginated client view!
   useEffect(() => {
-    setApplications(initialApplications);
-    setPagination(initialPagination);
     setStats(initialStats);
-  }, [initialApplications, initialPagination, initialStats]);
+    const isDefaultUnfilteredPage1 =
+      page === 1 &&
+      status === "ALL" &&
+      classFilter === "ALL" &&
+      debouncedSearch === "";
+    if (isDefaultUnfilteredPage1) {
+      setApplications(initialApplications);
+      setPagination(initialPagination);
+    }
+  }, [
+    initialApplications,
+    initialPagination,
+    initialStats,
+    page,
+    status,
+    classFilter,
+    debouncedSearch,
+  ]);
+
+  // Clear cross-page selections whenever filter/page changes
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, status, classFilter, debouncedSearch]);
 
   // Debounce search input cleanly
   useEffect(() => {
@@ -165,14 +185,17 @@ export function AdmissionClient({
 
   const handleApplicationUpdate = async (
     id: string,
-    newStatus: string,
+    newStatus: string | undefined,
     notes: string
   ) => {
     try {
       const res = await fetch(`/api/admission/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus, notes }),
+        body: JSON.stringify({
+          ...(newStatus ? { status: newStatus } : {}),
+          notes,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {

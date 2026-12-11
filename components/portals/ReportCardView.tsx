@@ -15,6 +15,7 @@ import {
 } from "@/lib/constants";
 import { GradeLabel, calculateGrade } from "@/lib/grading";
 import { RatingLabel, BEHAVIOUR_KEYS } from "@/lib/rating";
+import { SCHOOL_INFO } from "@/lib/school-info";
 
 export interface ReportCardResultRow {
   id?: string;
@@ -109,7 +110,9 @@ export function ReportCardView({
   const [downloadingImg, setDownloadingImg] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
-  const safeTitle = `Report_Card_${data.student.studentId}_${data.session.year.replace(/\//g, "-")}_${data.session.term}`;
+  const safeStudentId = data.student.studentId.replace(/[^a-zA-Z0-9_-]/g, "-");
+  const safeYear = data.session.year.replace(/[^a-zA-Z0-9_-]/g, "-");
+  const safeTitle = `Report_Card_${safeStudentId}_${safeYear}_${data.session.term}`;
 
   const handlePrint = useReactToPrint({
     contentRef: reportRef,
@@ -201,33 +204,61 @@ export function ReportCardView({
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 8;
       const contentWidth = pageWidth - margin * 2;
-      const contentHeight = (height * contentWidth) / width;
+      const printablePageHeightMm = pageHeight - margin * 2;
 
-      let heightLeft = contentHeight;
-      let position = margin;
+      // Slice source image cleanly per A4 page height so margins never bleed or duplicate
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new window.Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = imgData;
+      });
 
-      pdf.addImage(
-        imgData,
-        "PNG",
-        margin,
-        position,
-        contentWidth,
-        contentHeight
+      const imgPxWidth = img.naturalWidth || width * 2;
+      const imgPxHeight = img.naturalHeight || height * 2;
+      const pageSlicePxHeight = Math.floor(
+        (printablePageHeightMm / contentWidth) * imgPxWidth
       );
-      heightLeft -= pageHeight - margin * 2;
 
-      while (heightLeft > 0) {
-        position = heightLeft - contentHeight + margin;
-        pdf.addPage();
+      let offsetY = 0;
+      let pageIndex = 0;
+
+      while (offsetY < imgPxHeight) {
+        const sliceHeight = Math.min(pageSlicePxHeight, imgPxHeight - offsetY);
+        const canvas = document.createElement("canvas");
+        canvas.width = imgPxWidth;
+        canvas.height = sliceHeight;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(
+            img,
+            0,
+            offsetY,
+            imgPxWidth,
+            sliceHeight,
+            0,
+            0,
+            imgPxWidth,
+            sliceHeight
+          );
+        }
+        const sliceDataUrl = canvas.toDataURL("image/png", 0.95);
+        const sliceHeightMm = (sliceHeight * contentWidth) / imgPxWidth;
+
+        if (pageIndex > 0) pdf.addPage();
         pdf.addImage(
-          imgData,
+          sliceDataUrl,
           "PNG",
           margin,
-          position,
+          margin,
           contentWidth,
-          contentHeight
+          sliceHeightMm
         );
-        heightLeft -= pageHeight - margin * 2;
+
+        offsetY += sliceHeight;
+        pageIndex++;
       }
 
       pdf.save(`${safeTitle}.pdf`);
@@ -248,7 +279,10 @@ export function ReportCardView({
       r.total !== null
   );
 
-  const avg = data.summary?.percentageAvg;
+  const avg =
+    (data.summary?.totalCumulative ?? 0) > 0
+      ? data.summary?.percentageAvg
+      : null;
   const overallGrade =
     avg !== null && avg !== undefined ? calculateGrade(avg) : null;
 
@@ -317,6 +351,7 @@ export function ReportCardView({
               src="/logo.jpg"
               alt="The Benedictine Academy Crest"
               fill
+              unoptimized
               className="object-contain"
               sizes="80px"
             />
@@ -329,7 +364,8 @@ export function ReportCardView({
               Catholic Education Centre &middot; Learning in Wisdom
             </p>
             <p className="text-xs text-[#6B5344] mt-0.5">
-              37, Old Mechanic Road, Off Siluko Road, Egor, Benin City, Edo State
+              {SCHOOL_INFO.address.street}, {SCHOOL_INFO.address.city},{" "}
+              {SCHOOL_INFO.address.state}
             </p>
             <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#FAF7F2] border border-[#8B5E3C]/25 px-3 py-1 text-xs font-bold text-[#3D1902]">
               <Award className="h-3.5 w-3.5 text-[#8B5E3C]" />

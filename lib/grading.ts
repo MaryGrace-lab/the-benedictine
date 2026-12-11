@@ -11,7 +11,10 @@
 
 type Grade = "A" | "B" | "C" | "F";
 
-// Map grade to display label
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 export const GradeLabel: Record<Grade, string> = {
   A: "Distinction",
   B: "Credit",
@@ -19,7 +22,6 @@ export const GradeLabel: Record<Grade, string> = {
   F: "Fail",
 };
 
-// Calculate grade from percentage
 export function calculateGrade(percentage: number): Grade {
   if (percentage >= 90) return "A";
   if (percentage >= 70) return "B";
@@ -27,9 +29,6 @@ export function calculateGrade(percentage: number): Grade {
   return "F";
 }
 
-// Calculate remark from percentage
-// These are the performance comments that appear
-// in the REMARK column of the result sheet
 export function calculateRemark(percentage: number): string {
   if (percentage >= 90) return "An excellent result. Keep it up!";
   if (percentage >= 70) return "A very good performance.";
@@ -37,9 +36,10 @@ export function calculateRemark(percentage: number): string {
   return "Needs significant improvement.";
 }
 
-// Calculate total and grade for a single subject
-// Returns nulls if any component is missing to avoid
-// prematurely assigning an 'F' grade before all scores are entered
+/**
+ * Calculate total and grade for a single subject.
+ * Returns nulls if any component is missing to avoid prematurely assigning an 'F' grade.
+ */
 export function calculateSubjectResult(
   firstTest: number | null,
   secondTest: number | null,
@@ -50,7 +50,6 @@ export function calculateSubjectResult(
   grade: Grade | null;
   remark: string;
 } {
-  // Guard against partial data — don't calculate until all scores are in
   if (firstTest === null || secondTest === null || exam === null) {
     return {
       total: null,
@@ -60,47 +59,49 @@ export function calculateSubjectResult(
     };
   }
 
-  const total = firstTest + secondTest + exam;
-  const percentage = Math.round(total * 100) / 100;
+  const total = round2(firstTest + secondTest + exam);
+  const percentage = total;
   const grade = calculateGrade(percentage);
   const remark = calculateRemark(percentage);
 
   return { total, percentage, grade, remark };
 }
 
-// Calculate overall result summary (for ResultSummary model)
-// Accepts an array of subject totals and returns the cumulative stats
+/**
+ * Calculate overall result summary (for ResultSummary model).
+ * Returns null numeric stats when 0 subjects are finalized so mid-term/incomplete
+ * scores never render as 0% / Grade F — Fail.
+ */
 export function calculateResultSummary(
   subjectTotals: (number | null)[]
 ): {
-  totalCumulative: number;
-  totalScore: number;
-  percentageAvg: number;
+  totalCumulative: number | null;
+  totalScore: number | null;
+  percentageAvg: number | null;
   grade: Grade | null;
   remark: string;
 } {
-  // Filter out incomplete subjects
   const validTotals = subjectTotals.filter((s): s is number => s !== null);
 
-  // Guard against cold-start / empty state when no terms are finalized yet
   if (validTotals.length === 0) {
     return {
-      totalCumulative: 0,
-      totalScore: 0,
-      percentageAvg: 0,
+      totalCumulative: null,
+      totalScore: null,
+      percentageAvg: null,
       grade: null,
-      remark: "No results recorded yet.",
+      remark: "Scores in progress — final exams pending.",
     };
   }
 
-  const totalCumulative = validTotals.length * 100; // Each subject max 100
-  const totalScore = validTotals.reduce((sum, score) => sum + score, 0);
+  const totalCumulative = validTotals.length * 100;
+  const totalScore = round2(validTotals.reduce((sum, score) => sum + score, 0));
   const percentageAvg =
-    totalCumulative > 0
-      ? Math.round((totalScore / totalCumulative) * 100 * 100) / 100
-      : 0;
-  const grade = calculateGrade(percentageAvg);
-  const remark = calculateRemark(percentageAvg);
+    totalCumulative > 0 ? round2((totalScore / totalCumulative) * 100) : null;
+  const grade = percentageAvg !== null ? calculateGrade(percentageAvg) : null;
+  const remark =
+    percentageAvg !== null
+      ? calculateRemark(percentageAvg)
+      : "Scores in progress — final exams pending.";
 
   return { totalCumulative, totalScore, percentageAvg, grade, remark };
 }

@@ -1,5 +1,6 @@
 // app/api/sessions/activate/route.ts
 // Toggle Active Academic Session — Admin Only
+// Atomically switches active session; prevents leaving the school with zero active sessions.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -34,17 +35,38 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    if (isActive) {
-      await prisma.academicSession.updateMany({
-        where: { isActive: true },
-        data: { isActive: false },
+    if (!isActive && existing.isActive) {
+      const otherActiveCount = await prisma.academicSession.count({
+        where: { isActive: true, id: { not: sessionId } },
       });
+      if (otherActiveCount === 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Cannot deactivate the only active session. Activate another session instead to switch terms.",
+          },
+          { status: 409 }
+        );
+      }
     }
 
-    const updated = await prisma.academicSession.update({
-      where: { id: sessionId },
-      data: { isActive },
-    });
+    const updated = isActive
+      ? (
+          await prisma.$transaction([
+            prisma.academicSession.updateMany({
+              where: { isActive: true, id: { not: sessionId } },
+              data: { isActive: false },
+            }),
+            prisma.academicSession.update({
+              where: { id: sessionId },
+              data: { isActive: true },
+            }),
+          ])
+        )[1]
+      : await prisma.academicSession.update({
+          where: { id: sessionId },
+          data: { isActive: false },
+        });
 
     revalidateAllPortals();
 

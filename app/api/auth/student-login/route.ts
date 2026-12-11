@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyStudentPassword } from "@/lib/auth";
-import { setStudentSession } from "@/lib/jwt";
+import { setStudentSession, clearResultsUnlockSession } from "@/lib/jwt";
 
 export async function POST(req: Request) {
   try {
@@ -70,7 +70,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // Set session
+    // Clear any lingering results-unlock cookie from a previous session & set student session
+    await clearResultsUnlockSession();
     await setStudentSession(student.studentId);
 
     return NextResponse.json({

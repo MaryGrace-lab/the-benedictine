@@ -298,6 +298,7 @@ export default function CreateStudentForm() {
         let error: string | undefined;
         if (!fName || !lName) error = "Missing First or Last Name";
         else if (!cId) error = "Missing Card ID";
+        else if (!sId) error = "Missing School ID (required for student login)";
         else if (!VALID_CLASS_SET.has(cls))
           error = `Invalid class "${cls}" (use JSS 1–SSS 3)`;
         else if (requiresStream(cls) && !streamVal)
@@ -311,7 +312,7 @@ export default function CreateStudentForm() {
           schoolId: sId,
           gender: genderVal,
           studentClass: cls,
-          studentType: streamVal,
+          studentType: requiresStream(cls) ? streamVal : null,
           guardianName: gName,
           guardianPhone: gPhone,
           error,
@@ -725,9 +726,9 @@ export default function CreateStudentForm() {
                     {bulkFileName || "Choose a .csv or .xlsx student roster file"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Required columns: First Name, Last Name, Card ID, Class.
-                    Optional: School ID, Department (SSS 2/3), Gender, Guardian
-                    Name, Guardian Phone.
+                    Required columns: First Name, Last Name, School ID, Card ID,
+                    Class (plus Department for SSS 2/3). Optional: Gender,
+                    Guardian Name, Guardian Phone.
                   </p>
                 </div>
                 <input

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { hasResultsUnlock } from "@/lib/jwt";
 import { getAuthenticatedStudent } from "@/lib/teacher-auth";
 import { UnlockPinForm } from "./UnlockPinForm";
@@ -25,8 +26,15 @@ export default async function UnlockResultsPage({
     redirect("/student-portal/login");
   }
 
+  const [unlocked, pinRecord] = await Promise.all([
+    hasResultsUnlock(student.studentId),
+    prisma.student.findUnique({
+      where: { id: student.id },
+      select: { pin: true },
+    }),
+  ]);
+
   // Already unlocked: forward straight to the requested session report card
-  const unlocked = await hasResultsUnlock(student.studentId);
   if (unlocked) {
     const dest = params.session
       ? `/student-portal/results?session=${encodeURIComponent(params.session)}`
@@ -34,5 +42,10 @@ export default async function UnlockResultsPage({
     redirect(dest);
   }
 
-  return <UnlockPinForm targetSession={params.session} />;
+  return (
+    <UnlockPinForm
+      targetSession={params.session}
+      hasPin={Boolean(pinRecord?.pin)}
+    />
+  );
 }

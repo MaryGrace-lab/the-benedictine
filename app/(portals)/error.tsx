@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { AlertTriangle, RefreshCw, ArrowLeft } from "lucide-react";
+import { useEffect, useTransition } from "react";
+import { AlertTriangle, RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 
@@ -13,10 +13,18 @@ export default function PortalError({
   reset: () => void;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     console.error("Portal error boundary:", error);
   }, [error]);
+
+  const handleRefreshAndRetry = () => {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  };
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center bg-background text-foreground p-4">
@@ -34,13 +42,17 @@ export default function PortalError({
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
-          <Button type="button" onClick={() => reset()}>
-            <RefreshCw />
+          <Button type="button" onClick={handleRefreshAndRetry} disabled={isPending}>
+            <RefreshCw className={isPending ? "animate-spin" : undefined} />
             Retry
           </Button>
-          <Button type="button" variant="outline" onClick={() => router.refresh()}>
-            <ArrowLeft />
-            Refresh
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => window.location.reload()}
+          >
+            <RotateCcw />
+            Reload Page
           </Button>
         </div>
       </div>

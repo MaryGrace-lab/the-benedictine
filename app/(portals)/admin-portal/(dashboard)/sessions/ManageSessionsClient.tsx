@@ -52,8 +52,14 @@ export default function ManageSessionsClient({
   initialSessions: SessionItem[];
 }) {
   const router = useRouter();
+  const defaultAcademicYear = React.useMemo(() => {
+    if (initialSessions.length > 0) return initialSessions[0].year;
+    const nowYear = new Date().getFullYear();
+    return `${nowYear}/${nowYear + 1}`;
+  }, [initialSessions]);
+
   const [sessions, setSessions] = useState<SessionItem[]>(initialSessions);
-  const [year, setYear] = useState("2025/2026");
+  const [year, setYear] = useState(defaultAcademicYear);
   const [term, setTerm] = useState<string>("FIRST");
   const [isActive, setIsActive] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -291,26 +297,36 @@ export default function ManageSessionsClient({
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
-                        <Button
-                          variant={s.isActive ? "outline" : "default"}
-                          size="sm"
-                          disabled={togglingId === s.id}
-                          onClick={() => handleToggleActive(s)}
-                        >
-                          {togglingId === s.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : s.isActive ? (
-                            "Deactivate"
-                          ) : (
-                            "Set Active"
-                          )}
-                        </Button>
+                        {s.isActive ? (
+                          <Badge variant="success" className="px-2.5 py-1">
+                            Current Active Term
+                          </Badge>
+                        ) : (
+                          <Button
+                            variant="default"
+                            size="sm"
+                            disabled={togglingId === s.id}
+                            onClick={() => handleToggleActive(s)}
+                          >
+                            {togglingId === s.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              "Set Active"
+                            )}
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={s.isActive}
+                          title={
+                            s.isActive
+                              ? "Switch to another session before deleting"
+                              : `Delete ${s.year} ${formatTerm(s.term)}`
+                          }
                           onClick={() => setDeleteTarget(s)}
                           aria-label={`Delete ${s.year} ${s.term}`}
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 disabled:opacity-35"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

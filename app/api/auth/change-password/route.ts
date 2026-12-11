@@ -2,13 +2,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { validatePasswordStrength } from "@/lib/auth";
 import {
-  validatePasswordStrength,
-} from "@/lib/auth";
-import {
-  getAdminFromSession,
-  getTeacherFromSession,
+  clearAdminSession,
+  clearTeacherSession,
 } from "@/lib/jwt";
+import {
+  getAuthenticatedAdmin,
+  getAuthenticatedTeacher,
+} from "@/lib/teacher-auth";
 import { verifyCsrfToken } from "@/lib/csrf";
 
 export async function POST(req: Request) {
@@ -35,7 +37,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Input validation
     if (!currentPassword || !newPassword || !role) {
       return NextResponse.json(
         { error: "Current password, new password, and role are required" },
@@ -60,7 +61,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // Validate password strength
+    if (trimmedNew.length > 72) {
+      return NextResponse.json(
+        { error: "Password must be 72 characters or fewer" },
+        { status: 400 }
+      );
+    }
+
     const strengthCheck = validatePasswordStrength(trimmedNew);
     if (!strengthCheck.valid) {
       return NextResponse.json(
@@ -69,7 +76,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Prevent using same password
     if (trimmedCurrent === trimmedNew) {
       return NextResponse.json(
         { error: "New password must be different from current password" },
@@ -77,10 +83,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // ── Admin Password Change ──
+    // ── Admin Password Change (DB-verified live role) ──
     if (role === "admin") {
-      const adminSession = await getAdminFromSession();
-      if (!adminSession || adminSession.role !== "ADMIN") {
+      const admin = await getAuthenticatedAdmin();
+      if (!admin) {
         return NextResponse.json(
           { error: "Not authenticated" },
           { status: 401 }
@@ -88,14 +94,12 @@ export async function POST(req: Request) {
       }
 
       const user = await prisma.user.findUnique({
-        where: { id: adminSession.userId },
+        where: { id: admin.userId },
+        select: { id: true, role: true, password: true },
       });
 
-      if (!user) {
-        return NextResponse.json(
-          { error: "User not found" },
-          { status: 404 }
-        );
+      if (!user || user.role !== "ADMIN") {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
 
       const isValid = await bcrypt.compare(trimmedCurrent, user.password);
@@ -108,9 +112,12 @@ export async function POST(req: Request) {
 
       const hashedNewPassword = await bcrypt.hash(trimmedNew, 10);
       await prisma.user.update({
-        where: { id: adminSession.userId },
+        where: { id: user.id },
         data: { password: hashedNewPassword },
       });
+
+      // Clear session cookie server-side immediately
+      await clearAdminSession();
 
       return NextResponse.json({
         success: true,
@@ -118,10 +125,10 @@ export async function POST(req: Request) {
       });
     }
 
-    // ── Teacher Password Change ──
+    // ── Teacher Password Change (DB-verified live role) ──
     if (role === "teacher") {
-      const teacherSession = await getTeacherFromSession();
-      if (!teacherSession || teacherSession.role !== "TEACHER") {
+      const teacher = await getAuthenticatedTeacher();
+      if (!teacher) {
         return NextResponse.json(
           { error: "Not authenticated" },
           { status: 401 }
@@ -129,14 +136,12 @@ export async function POST(req: Request) {
       }
 
       const user = await prisma.user.findUnique({
-        where: { id: teacherSession.userId },
+        where: { id: teacher.userId },
+        select: { id: true, role: true, password: true },
       });
 
-      if (!user) {
-        return NextResponse.json(
-          { error: "User not found" },
-          { status: 404 }
-        );
+      if (!user || user.role !== "TEACHER") {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
 
       const isValid = await bcrypt.compare(trimmedCurrent, user.password);
@@ -149,9 +154,12 @@ export async function POST(req: Request) {
 
       const hashedNewPassword = await bcrypt.hash(trimmedNew, 10);
       await prisma.user.update({
-        where: { id: teacherSession.userId },
+        where: { id: user.id },
         data: { password: hashedNewPassword },
       });
+
+      // Clear session cookie server-side immediately
+      await clearTeacherSession();
 
       return NextResponse.json({
         success: true,

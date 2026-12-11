@@ -55,15 +55,24 @@ export const BEHAVIOUR_KEYS = [
 export function calculateSocialBehaviourScore(
   behaviour: Record<string, unknown>
 ): {
-  totalCumulative: number;
-  totalScored: number;
-  percentageAvg: number;
-  remark: string;
+  totalCumulative: number | null;
+  totalScored: number | null;
+  percentageAvg: number | null;
+  remark: string | null;
 } {
   const ratings = BEHAVIOUR_KEYS.map((key) => behaviour[key]).filter(
     (v): v is Rating =>
       typeof v === "string" && Object.prototype.hasOwnProperty.call(RatingMap, v)
   );
+
+  if (ratings.length === 0) {
+    return {
+      totalCumulative: null,
+      totalScored: null,
+      percentageAvg: null,
+      remark: null,
+    };
+  }
 
   const totalCumulative = ratings.length * 5; // Each trait max 5
   const totalScored = ratings.reduce(
@@ -71,9 +80,7 @@ export function calculateSocialBehaviourScore(
     0
   );
   const percentageAvg =
-    totalCumulative > 0
-      ? Math.round((totalScored / totalCumulative) * 100 * 100) / 100
-      : 0;
+    Math.round((totalScored / totalCumulative) * 100 * 100) / 100;
 
   const remark = calculateBehaviourRemark(percentageAvg);
 

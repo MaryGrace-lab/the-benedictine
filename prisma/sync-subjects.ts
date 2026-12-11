@@ -231,9 +231,13 @@ async function main() {
       await prisma.subject.delete({ where: { id: l.id } });
       deletedSubjects++;
     } else {
+      await prisma.subject.update({
+        where: { id: l.id },
+        data: { isActive: false },
+      });
       keptSubjects++;
       console.log(
-        `  ! Kept legacy subject with ${l._count.results} result(s): ${l.level} ${l.stream ?? "-"} ${l.name}`
+        `  ! Archived legacy subject with ${l._count.results} result(s): ${l.level} ${l.stream ?? "-"} ${l.name}`
       );
     }
   }

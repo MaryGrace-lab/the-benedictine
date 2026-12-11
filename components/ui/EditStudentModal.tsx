@@ -22,10 +22,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SCHOOL_CLASSES, STUDENT_STREAMS, requiresStream } from "@/lib/constants";
+import {
+  ALL_STUDENT_CLASSES,
+  STUDENT_STREAMS,
+  requiresStream,
+} from "@/lib/constants";
 
 export type EditableStudent = {
   studentId: string;
+  schoolId?: string | null;
   firstName: string;
   lastName: string;
   gender?: string | null;
@@ -53,6 +58,7 @@ export default function EditStudentModal({
   const [lastName, setLastName] = useState("");
   const [gender, setGender] = useState<string>("");
   const [studentId, setStudentId] = useState("");
+  const [schoolId, setSchoolId] = useState("");
   const [studentClass, setStudentClass] = useState<string>("JSS 1");
   const [studentType, setStudentType] = useState<string>("");
   const [guardianName, setGuardianName] = useState("");
@@ -60,17 +66,18 @@ export default function EditStudentModal({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (student) {
+    if (student && isOpen) {
       setFirstName(student.firstName);
       setLastName(student.lastName);
       setGender(student.gender || "");
       setStudentId(student.studentId);
+      setSchoolId(student.schoolId || "");
       setStudentClass(student.class);
       setStudentType(student.studentType || "");
       setGuardianName(student.guardianName || "");
       setGuardianPhone(student.guardianPhone || "");
     }
-  }, [student]);
+  }, [student, isOpen]);
 
   const needsStream = requiresStream(studentClass);
 
@@ -78,8 +85,8 @@ export default function EditStudentModal({
     e.preventDefault();
     if (!student) return;
 
-    if (!firstName.trim() || !lastName.trim() || !studentId.trim()) {
-      toast.error("First name, last name, and Card ID are required.");
+    if (!firstName.trim() || !lastName.trim() || !studentId.trim() || !schoolId.trim()) {
+      toast.error("First name, last name, School ID, and Card ID are required.");
       return;
     }
 
@@ -99,6 +106,7 @@ export default function EditStudentModal({
           lastName: lastName.trim(),
           gender: gender || null,
           studentId: studentId.trim(),
+          schoolId: schoolId.trim(),
           studentClass,
           studentType: needsStream ? studentType : null,
           guardianName: guardianName.trim() || null,
@@ -129,8 +137,8 @@ export default function EditStudentModal({
         <DialogHeader>
           <DialogTitle>Edit Student Profile</DialogTitle>
           <DialogDescription>
-            Update personal, class, or guardian details. Changes reflect
-            immediately across all portals.
+            Update personal, login ID, class, or guardian details. Changes
+            reflect immediately across all portals.
           </DialogDescription>
         </DialogHeader>
 
@@ -160,6 +168,17 @@ export default function EditStudentModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
+              <Label htmlFor="edit-schoolId">School ID</Label>
+              <Input
+                id="edit-schoolId"
+                value={schoolId}
+                onChange={(e) => setSchoolId(e.target.value)}
+                placeholder="e.g. TBA/2026/0123"
+                required
+                disabled={loading}
+              />
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor="edit-studentId">Card ID</Label>
               <Input
                 id="edit-studentId"
@@ -169,6 +188,9 @@ export default function EditStudentModal({
                 disabled={loading}
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
               <Label>Gender</Label>
               <Select
@@ -186,9 +208,6 @@ export default function EditStudentModal({
                 </SelectContent>
               </Select>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
               <Label>Class</Label>
               <Select
@@ -203,7 +222,7 @@ export default function EditStudentModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {SCHOOL_CLASSES.map((cls) => (
+                  {ALL_STUDENT_CLASSES.map((cls) => (
                     <SelectItem key={cls} value={cls}>
                       {cls}
                     </SelectItem>
@@ -211,29 +230,29 @@ export default function EditStudentModal({
                 </SelectContent>
               </Select>
             </div>
-
-            {needsStream && (
-              <div className="space-y-1.5">
-                <Label>Department / Stream</Label>
-                <Select
-                  value={studentType}
-                  onValueChange={setStudentType}
-                  disabled={loading}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select stream" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STUDENT_STREAMS.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s.charAt(0) + s.slice(1).toLowerCase()}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
           </div>
+
+          {needsStream && (
+            <div className="space-y-1.5">
+              <Label>Department / Stream</Label>
+              <Select
+                value={studentType}
+                onValueChange={setStudentType}
+                disabled={loading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select stream" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STUDENT_STREAMS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s.charAt(0) + s.slice(1).toLowerCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">

@@ -34,11 +34,61 @@ export const SCHOOL_CLASSES = [
 
 export type SchoolClass = (typeof SCHOOL_CLASSES)[number];
 
+export const GRADUATED_CLASS = "Graduated" as const;
+
+export const ALL_STUDENT_CLASSES = [
+  ...SCHOOL_CLASSES,
+  GRADUATED_CLASS,
+] as const;
+
+export type StudentClassValue = (typeof ALL_STUDENT_CLASSES)[number];
+
+export function isGraduatedClass(className?: string | null): boolean {
+  return (className ?? "").trim().toLowerCase() === "graduated";
+}
+
 export const STUDENT_STREAMS = ["SCIENCE", "ART", "COMMERCIAL"] as const;
 export type StudentStream = (typeof STUDENT_STREAMS)[number];
 
+export const SUBJECT_SSS_STREAMS = [
+  "SSS1",
+  "ALL",
+  "SCIENCE",
+  "ART",
+  "COMMERCIAL",
+] as const;
+export type SubjectSssStream = (typeof SUBJECT_SSS_STREAMS)[number];
+
 export const TERMS = ["FIRST", "SECOND", "THIRD"] as const;
 export type TermValue = (typeof TERMS)[number];
+
+const TERM_ORDER: Record<string, number> = {
+  FIRST: 1,
+  SECOND: 2,
+  THIRD: 3,
+};
+
+/**
+ * Chronological descending comparator for academic sessions (newest academic year
+ * and latest term first: e.g., 2025/2026 THIRD -> SECOND -> FIRST -> 2024/2025 THIRD).
+ */
+export function compareSessionsDesc(
+  a: { year: string; term: string; createdAt?: string | Date },
+  b: { year: string; term: string; createdAt?: string | Date }
+): number {
+  const yearA = parseInt(a.year.split("/")[0] || "0", 10) || 0;
+  const yearB = parseInt(b.year.split("/")[0] || "0", 10) || 0;
+  if (yearA !== yearB) return yearB - yearA;
+
+  const termA = TERM_ORDER[a.term] ?? 0;
+  const termB = TERM_ORDER[b.term] ?? 0;
+  if (termA !== termB) return termB - termA;
+
+  if (a.createdAt && b.createdAt) {
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  }
+  return 0;
+}
 
 export const EVALUATIONS = [
   "EXCELLENT",
@@ -49,8 +99,12 @@ export const EVALUATIONS = [
 ] as const;
 export type EvaluationValue = (typeof EVALUATIONS)[number];
 
+export function isSssClass(className?: string | null): boolean {
+  return (className ?? "").trim().toUpperCase().startsWith("SS");
+}
+
 export function getClassLevel(className: string): "JSS" | "SSS" {
-  return className.toUpperCase().startsWith("SSS") ? "SSS" : "JSS";
+  return isSssClass(className) ? "SSS" : "JSS";
 }
 
 export function requiresStream(className: string): boolean {
