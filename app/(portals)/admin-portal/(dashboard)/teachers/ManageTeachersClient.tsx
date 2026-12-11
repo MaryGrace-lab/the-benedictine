@@ -567,20 +567,37 @@ export default function ManageTeachersClient({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
                   Restricts this teacher&apos;s result upload strictly to the
                   selected class + subject pairs.
                 </span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={assignAllSubjectsInClass}
-                  className="h-auto p-0 text-xs"
-                >
-                  + Add all {pickClass} subjects
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={assignAllSubjectsInClass}
+                    className="h-auto p-0 text-xs"
+                  >
+                    + Add all {pickClass} subjects ({availableSubjectsForPickClass.length})
+                  </Button>
+                  {assignments.some((a) => a.className === pickClass) && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() =>
+                        setAssignments((prev) =>
+                          prev.filter((a) => a.className !== pickClass)
+                        )
+                      }
+                      className="h-auto p-0 text-xs text-destructive"
+                    >
+                      Clear {pickClass}
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {assignments.length > 0 && (
