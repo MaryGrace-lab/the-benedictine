@@ -743,6 +743,28 @@ export function ReportCardView({
           </div>
         )}
 
+        {/* ── Proprietor's Signature ── */}
+        <div className="print-avoid-break flex justify-end">
+          <div className="flex w-56 flex-col items-center text-center sm:w-64">
+            <Image
+              src="/proprietor-signature.png"
+              alt="Signature of the Proprietor"
+              width={900}
+              height={541}
+              unoptimized
+              className="h-auto w-40 sm:w-48"
+            />
+            <div className="mt-1 w-full border-t border-[#3D1902]/60 pt-1.5">
+              <p className="text-xs sm:text-sm font-bold text-[#3D1902]">
+                Rev. Fr. Alphonsus Eromosele Ahiaegbe
+              </p>
+              <p className="text-[10px] uppercase font-semibold tracking-wider text-[#8B5E3C]">
+                Proprietor
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* ── Official Grading Legend ── */}
         <div className="print-avoid-break flex flex-wrap items-center justify-between gap-2 border-t border-[#8B5E3C]/20 pt-3 text-[11px] text-[#6B5344]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
