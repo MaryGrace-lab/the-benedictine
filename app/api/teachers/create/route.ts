@@ -86,6 +86,16 @@ export async function POST(req: Request) {
       }
     }
 
+    // A Form Teacher may only hold subjects in their own Form Class
+    if (assignedClass && assignments.some((a) => a.className !== assignedClass)) {
+      return NextResponse.json(
+        {
+          error: `A Form Teacher can only be assigned subjects in their Form Class (${assignedClass}).`,
+        },
+        { status: 400 }
+      );
+    }
+
     // Deduplicate & validate every (className, subjectId) pair against live active DB subjects
     const uniqueAssignments = Array.from(
       new Map(

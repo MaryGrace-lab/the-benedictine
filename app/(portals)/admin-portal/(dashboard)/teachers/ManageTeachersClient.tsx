@@ -119,13 +119,23 @@ export default function ManageTeachersClient({
     [allSubjects]
   );
 
-  const availableSubjectsForPickClass = React.useMemo(() => {
-    const level = getClassLevel(pickClass);
-    return selectSubjectsForClass(
-      allSubjects.filter((s) => s.level === level),
-      pickClass
-    );
-  }, [allSubjects, pickClass]);
+  // A Form Teacher may only hold subjects in their own Form Class
+  const isFormTeacher = homeroomClass !== "NONE";
+  const activePickClass = isFormTeacher ? homeroomClass : pickClass;
+
+  const subjectsForClass = React.useCallback(
+    (cls: string) =>
+      selectSubjectsForClass(
+        allSubjects.filter((s) => s.level === getClassLevel(cls)),
+        cls
+      ),
+    [allSubjects]
+  );
+
+  const availableSubjectsForPickClass = React.useMemo(
+    () => subjectsForClass(activePickClass),
+    [subjectsForClass, activePickClass]
+  );
 
   useEffect(() => {
     if (
@@ -174,10 +184,22 @@ export default function ManageTeachersClient({
     setModalOpen(true);
   };
 
+  const handleHomeroomChange = (value: string) => {
+    setHomeroomClass(value);
+    if (value === "NONE") return;
+    setAssignments(
+      subjectsForClass(value).map((s) => ({
+        className: value,
+        subjectId: s.id,
+        subjectName: s.name,
+      }))
+    );
+  };
+
   const addAssignment = () => {
-    if (!pickClass || !pickSubjectId) return;
+    if (!activePickClass || !pickSubjectId) return;
     const exists = assignments.some(
-      (a) => a.className === pickClass && a.subjectId === pickSubjectId
+      (a) => a.className === activePickClass && a.subjectId === pickSubjectId
     );
     if (exists) {
       toast.info("That class & subject is already assigned.");
@@ -185,21 +207,20 @@ export default function ManageTeachersClient({
     }
     setAssignments((prev) => [
       ...prev,
-      { className: pickClass, subjectId: pickSubjectId },
+      { className: activePickClass, subjectId: pickSubjectId },
     ]);
   };
 
   const assignAllSubjectsInClass = () => {
-    const level = getClassLevel(pickClass);
-    const matching = selectSubjectsForClass(
-      allSubjects.filter((s) => s.level === level),
-      pickClass
-    );
     setAssignments((prev) => {
       const next = [...prev];
-      for (const s of matching) {
-        if (!next.some((a) => a.className === pickClass && a.subjectId === s.id)) {
-          next.push({ className: pickClass, subjectId: s.id });
+      for (const s of availableSubjectsForPickClass) {
+        if (
+          !next.some(
+            (a) => a.className === activePickClass && a.subjectId === s.id
+          )
+        ) {
+          next.push({ className: activePickClass, subjectId: s.id });
         }
       }
       return next;
@@ -487,7 +508,7 @@ export default function ManageTeachersClient({
                 <Label>Form / Homeroom Class (Optional)</Label>
                 <Select
                   value={homeroomClass}
-                  onValueChange={setHomeroomClass}
+                  onValueChange={handleHomeroomChange}
                   disabled={saving}
                 >
                   <SelectTrigger>
@@ -523,8 +544,12 @@ export default function ManageTeachersClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <div className="sm:col-span-4">
-                  <Select value={pickClass} onValueChange={setPickClass}>
-                    <SelectTrigger>
+                  <Select
+                    value={activePickClass}
+                    onValueChange={setPickClass}
+                    disabled={isFormTeacher}
+                  >
+                    <SelectTrigger aria-label="Class">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -573,8 +598,9 @@ export default function ManageTeachersClient({
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
-                  Restricts this teacher&apos;s result upload strictly to the
-                  selected class + subject pairs.
+                  {isFormTeacher
+                    ? `Locked to the Form Class (${homeroomClass}). Changing the Form Class replaces this list.`
+                    : "Restricts this teacher's result upload strictly to the selected class + subject pairs."}
                 </span>
                 <div className="flex items-center gap-3">
                   <Button
@@ -584,73 +610,25 @@ export default function ManageTeachersClient({
                     onClick={assignAllSubjectsInClass}
                     className="h-auto p-0 text-xs"
                   >
-                    + Add all {pickClass} subjects ({availableSubjectsForPickClass.length})
+                    + Add all {activePickClass} subjects ({availableSubjectsForPickClass.length})
                   </Button>
-                  {assignments.some((a) => a.className === pickClass) && (
+                  {assignments.some((a) => a.className === activePickClass) && (
                     <Button
                       type="button"
                       variant="link"
                       size="sm"
                       onClick={() =>
                         setAssignments((prev) =>
-                          prev.filter((a) => a.className !== pickClass)
+                          prev.filter((a) => a.className !== activePickClass)
                         )
                       }
                       className="h-auto p-0 text-xs text-destructive"
                     >
-                      Clear {pickClass}
+                      Clear {activePickClass}
                     </Button>
                   )}
                 </div>
               </div>
-
-              {homeroomClass !== "NONE" &&
-                assignments.length > 0 &&
-                !assignments.some((a) => a.className === homeroomClass) && (
-                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span>
-                      <strong>Note:</strong> Because explicit subject assignments
-                      are set in other classes, this Form Teacher will only edit
-                      Attendance, Behaviour &amp; Comments for{" "}
-                      <strong>{homeroomClass}</strong> unless you also add{" "}
-                      {homeroomClass} subjects here.
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 h-7 text-xs"
-                      onClick={() => {
-                        const level = getClassLevel(homeroomClass);
-                        const matching = selectSubjectsForClass(
-                          allSubjects.filter((s) => s.level === level),
-                          homeroomClass
-                        );
-                        setAssignments((prev) => {
-                          const next = [...prev];
-                          for (const s of matching) {
-                            if (
-                              !next.some(
-                                (a) =>
-                                  a.className === homeroomClass &&
-                                  a.subjectId === s.id
-                              )
-                            ) {
-                              next.push({
-                                className: homeroomClass,
-                                subjectId: s.id,
-                                subjectName: s.name,
-                              });
-                            }
-                          }
-                          return next;
-                        });
-                      }}
-                    >
-                      + Assign all {homeroomClass} subjects
-                    </Button>
-                  </div>
-                )}
 
               {homeroomClass !== "NONE" && assignments.length === 0 && (
                 <p className="text-xs text-muted-foreground rounded-lg border border-border bg-card px-3 py-2">

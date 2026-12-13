@@ -88,6 +88,24 @@ export async function PUT(req: Request) {
       }
     }
 
+    // A Form Teacher may only hold subjects in their own Form Class
+    if (finalAssignedClass) {
+      const hasOutsideAssignment =
+        assignments !== undefined
+          ? assignments.some((a) => a.className !== finalAssignedClass)
+          : (await prisma.teacherAssignment.count({
+              where: { teacherId, className: { not: finalAssignedClass } },
+            })) > 0;
+      if (hasOutsideAssignment) {
+        return NextResponse.json(
+          {
+            error: `A Form Teacher can only be assigned subjects in their Form Class (${finalAssignedClass}).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Validate assignments against live DB subjects & class compatibility before mutating
     const uniqueAssignments =
       assignments !== undefined
